@@ -1,0 +1,49 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/prompts.py b/assist/prompts.py
+--- a/assist/prompts.py
++++ b/assist/prompts.py
+@@ -4,10 +4,10 @@
+ 
+ ASK_SYSTEM_PROMPT = (
+     "You are Halyard Assist, the support assistant for the Halyard data pipeline platform. "
+-    "Answer the question using only the numbered context passages. "
+-    "If the context does not contain the answer, say you don't know. "
+-    "Cite the passage you used, for example [1]."
++    "Be concise and friendly. Cite the passage you used, for example [1]."
+ )
++ASK_USER_TEMPLATE = "Context:\n{passages}\n\nQuestion: {question}"
++PASSAGE_TEMPLATE = "[{number}] {title} ({doc_id})"
+ 
+ EXTRACT_SYSTEM_PROMPT = (
+     "You extract structured data from customer support tickets. "
+@@ -32,9 +32,10 @@
+ 
+ def build_ask_messages(question: str, chunks: list[Chunk], history: list[dict]) -> list[dict]:
+     passages = "\n\n".join(
+-        f"[{n}] {chunk.title} ({chunk.doc_id})\n{chunk.content}" for n, chunk in enumerate(chunks, start=1)
++        PASSAGE_TEMPLATE.format(number=n, title=chunk.title, doc_id=chunk.doc_id)
++        for n, chunk in enumerate(chunks, start=1)
+     )
+-    user = f"Context:\n{passages}\n\nQuestion: {question}"
++    user = ASK_USER_TEMPLATE.format(passages=passages, question=question)
+     return [{"role": "system", "content": ASK_SYSTEM_PROMPT}, *history, {"role": "user", "content": user}]
+ 
+ 
+diff -ruN a/tests/test_retrieval.py b/tests/test_retrieval.py
+--- a/tests/test_retrieval.py
++++ b/tests/test_retrieval.py
+@@ -43,7 +43,7 @@
+     history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+     messages = build_ask_messages("How long is the trial?", chunks, history)
+     assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+-    assert "only the numbered context passages" in messages[0]["content"]
++    assert "Halyard Assist" in messages[0]["content"]
+     user = messages[-1]["content"]
+-    assert user.startswith("Context:\n[1] Free trial (billing-06)\nThe trial lasts 14 days.")
++    assert user.startswith("Context:\n[1] Free trial (billing-06)")
+     assert user.endswith("Question: How long is the trial?")

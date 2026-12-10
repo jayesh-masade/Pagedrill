@@ -1,0 +1,27 @@
+title: Assist answer accuracy below SLO
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistEvalAccuracyLow   service=assist-api   env=production
+  The scheduled golden-set eval dropped from 100% to about 30% answer accuracy
+  across all knowledge bases. Most answers are "I don't know". Two thirds of answers
+  now cite three or four sources instead of five. Latency and error rate are normal,
+  and prompt tokens per request are slightly down.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

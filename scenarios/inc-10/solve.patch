@@ -1,0 +1,33 @@
+diff -ruN a/assist/routes/ask.py b/assist/routes/ask.py
+--- a/assist/routes/ask.py
++++ b/assist/routes/ask.py
+@@ -11,7 +11,11 @@
+ 
+ router = APIRouter()
+ 
++# Reverse proxies such as nginx buffer upstream responses by default, which would deliver the
++# whole answer at once. X-Accel-Buffering: no tells nginx to pass each event through as it arrives.
++STREAM_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+ 
++
+ @router.post("/ask", response_model=AskResponse)
+ async def ask(request: AskRequest, services: Annotated[Services, Depends(get_services)]) -> AskResponse:
+     return await answer_question(request, services)
+@@ -45,4 +49,4 @@
+         except LLMError as exc:
+             yield _sse("error", {"detail": str(exc)})
+ 
+-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
++    return StreamingResponse(events(), media_type="text/event-stream", headers=STREAM_HEADERS)
+diff -ruN a/tests/test_stream_headers.py b/tests/test_stream_headers.py
+--- a/tests/test_stream_headers.py
++++ b/tests/test_stream_headers.py
+@@ -0,0 +1,8 @@
++"""The event stream must reach clients token by token, also through a buffering proxy."""
++from assist.routes.ask import STREAM_HEADERS
++
++
++def test_stream_response_opts_out_of_proxy_buffering():
++    # nginx buffers upstream responses unless the upstream sends this header.
++    assert STREAM_HEADERS["X-Accel-Buffering"] == "no"
++    assert STREAM_HEADERS["Cache-Control"] == "no-cache"

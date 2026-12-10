@@ -1,0 +1,3 @@
+{"offset_s": -900, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -40, "level": "WARNING", "logger": "synthetic.probe", "event": "stream_probe", "via": "edge", "time_to_first_token_ms": 1590, "total_ms": 1630, "tokens": 19}
+{"offset_s": -38, "level": "INFO", "logger": "synthetic.probe", "event": "stream_probe", "via": "direct", "time_to_first_token_ms": 95, "total_ms": 1610, "tokens": 19}

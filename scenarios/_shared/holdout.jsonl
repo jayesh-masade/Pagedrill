@@ -1,0 +1,25 @@
+{"id": "h01", "tenant_id": "docs", "question": "How much does the Starter plan cost per month?", "answer": "49 dollars", "gold_doc_id": "billing-02"}
+{"id": "h02", "tenant_id": "docs", "question": "How many monthly active rows does the Scale plan include?", "answer": "75 million", "gold_doc_id": "billing-04"}
+{"id": "h03", "tenant_id": "docs", "question": "What discount do nonprofits get on the Team plan?", "answer": "40 percent", "gold_doc_id": "billing-14"}
+{"id": "h04", "tenant_id": "docs", "question": "After how many failed sign-in attempts is an account locked?", "answer": "10 failed sign-in attempts", "gold_doc_id": "auth-05"}
+{"id": "h05", "tenant_id": "docs", "question": "How many service accounts can each workspace create?", "answer": "50 service accounts", "gold_doc_id": "auth-09"}
+{"id": "h06", "tenant_id": "docs", "question": "After how many days does an invitation link expire?", "answer": "7 days", "gold_doc_id": "auth-10"}
+{"id": "h07", "tenant_id": "docs", "question": "Which file formats does the Amazon S3 file source support?", "answer": "CSV, JSON Lines, Parquet, and Avro", "gold_doc_id": "conn-11"}
+{"id": "h08", "tenant_id": "docs", "question": "What do Kafka consumer group names created by Halyard start with?", "answer": "halyard-", "gold_doc_id": "conn-12"}
+{"id": "h09", "tenant_id": "docs", "question": "Which catalog does the Databricks destination require?", "answer": "Unity Catalog", "gold_doc_id": "dest-05"}
+{"id": "h10", "tenant_id": "docs", "question": "What data set size is the PostgreSQL destination recommended for?", "answer": "500 gigabytes", "gold_doc_id": "dest-06"}
+{"id": "h11", "tenant_id": "docs", "question": "How many tables does the historical sync load in parallel?", "answer": "8 tables", "gold_doc_id": "pipe-04"}
+{"id": "h12", "tenant_id": "docs", "question": "For how many days does Halyard keep the sync state of a paused pipeline?", "answer": "45 days", "gold_doc_id": "pipe-07"}
+{"id": "h13", "tenant_id": "docs", "question": "How many tables can a single pipeline sync?", "answer": "5,000 tables", "gold_doc_id": "pipe-12"}
+{"id": "h14", "tenant_id": "docs", "question": "How long can a transformation run before it is cancelled?", "answer": "60 minutes", "gold_doc_id": "schema-06"}
+{"id": "h15", "tenant_id": "docs", "question": "For how many hours does Halyard remember idempotency keys?", "answer": "36 hours", "gold_doc_id": "api-05"}
+{"id": "h16", "tenant_id": "docs", "question": "For how many months does the previous API version remain supported?", "answer": "24 months", "gold_doc_id": "api-08"}
+{"id": "h17", "tenant_id": "docs", "question": "Which Python version is required by the Python SDK?", "answer": "Python 3.9", "gold_doc_id": "cli-06"}
+{"id": "h18", "tenant_id": "docs", "question": "What does CLI exit code 3 mean?", "answer": "authentication failed", "gold_doc_id": "cli-09"}
+{"id": "h19", "tenant_id": "docs", "question": "Within how many hours are temporary staging files deleted?", "answer": "6 hours", "gold_doc_id": "sec-03"}
+{"id": "h20", "tenant_id": "docs", "question": "On which day do platform releases go out?", "answer": "Tuesday", "gold_doc_id": "ops-06"}
+{"id": "h21", "tenant_id": "sre", "question": "How many workers is each region capped at?", "answer": "400 workers", "gold_doc_id": "sre-11"}
+{"id": "h22", "tenant_id": "sre", "question": "For how many days are backups of the control-plane database kept?", "answer": "35 days", "gold_doc_id": "sre-12"}
+{"id": "h23", "tenant_id": "sre", "question": "When does the on-call handoff take place?", "answer": "Monday at 10:00 UTC", "gold_doc_id": "sre-01"}
+{"id": "h24", "tenant_id": "partner", "question": "How many certified engineers does Select status require?", "answer": "2 certified engineers", "gold_doc_id": "partner-06"}
+{"id": "h25", "tenant_id": "partner", "question": "Within how many business hours does the partner support desk respond?", "answer": "8 business hours", "gold_doc_id": "partner-08"}

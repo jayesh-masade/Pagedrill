@@ -1,0 +1,12 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/migrations/003_chunk_vector_index.sql b/migrations/003_chunk_vector_index.sql
+--- a/migrations/003_chunk_vector_index.sql
++++ b/migrations/003_chunk_vector_index.sql
+@@ -0,0 +1,2 @@
++-- Approximate nearest-neighbour index so vector search stays fast as workspaces are added.
++CREATE INDEX chunks_embedding_hnsw_idx ON chunks USING hnsw (embedding vector_cosine_ops);

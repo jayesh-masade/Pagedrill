@@ -1,0 +1,3 @@
+{"offset_s": -240, "level": "INFO", "logger": "deploy", "event": "release_started", "version": "1.5.0", "previous_version": "1.4.2", "strategy": "rolling"}
+{"offset_s": -205, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "healthy_instances": 3}
+{"offset_s": -20, "level": "INFO", "logger": "scheduler.kb_refresh", "event": "refresh_started", "source": "docs-export-2026-12-10", "documents": 150, "trigger": "nightly"}

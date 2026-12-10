@@ -1,0 +1,2 @@
+{"offset_s": -1800, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -30, "level": "WARNING", "logger": "redis-operator", "event": "node_replaced", "detail": "replica promoted, response times degraded while it warms up"}

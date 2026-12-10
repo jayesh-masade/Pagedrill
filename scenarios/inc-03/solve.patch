@@ -1,0 +1,52 @@
+diff -ruN a/assist/db.py b/assist/db.py
+--- a/assist/db.py
++++ b/assist/db.py
+@@ -43,6 +43,31 @@
+         await conn.close()
+ 
+ 
++# Indexes the service relies on for interactive queries: (table, leading column).
++REQUIRED_INDEXES = [("messages", "session_id"), ("chunks", "doc_id"), ("chunks", "tenant_id")]
++
++
++async def check_required_indexes(pool: asyncpg.Pool) -> None:
++    """Refuse to start when a table has lost an index that an interactive query depends on.
++
++    A table rebuild or rename can drop an index without any error; the first sign is
++    usually a statement timeout in production.
++    """
++    rows = await pool.fetch(
++        """
++        SELECT t.relname AS table_name, a.attname AS column_name
++        FROM pg_index i
++        JOIN pg_class t ON t.oid = i.indrelid
++        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0]
++        WHERE i.indisvalid AND t.relnamespace = 'public'::regnamespace
++        """
++    )
++    present = {(row["table_name"], row["column_name"]) for row in rows}
++    missing = [f"{table}({column})" for table, column in REQUIRED_INDEXES if (table, column) not in present]
++    if missing:
++        raise RuntimeError(f"missing database indexes: {', '.join(missing)}; add them in a migration")
++
++
+ async def create_pool(settings: Settings) -> asyncpg.Pool:
+     return await asyncpg.create_pool(
+         settings.database_url,
+diff -ruN a/assist/main.py b/assist/main.py
+--- a/assist/main.py
++++ b/assist/main.py
+@@ -23,6 +23,7 @@
+     settings = get_settings()
+     await db.migrate(settings)
+     pool = await db.create_pool(settings)
++    await db.check_required_indexes(pool)
+     cache = Cache(settings)
+     llm = LLMClient(settings)
+     app.state.services = Services(settings=settings, pool=pool, cache=cache, llm=llm)
+diff -ruN a/migrations/004_messages_session_index.sql b/migrations/004_messages_session_index.sql
+--- a/migrations/004_messages_session_index.sql
++++ b/migrations/004_messages_session_index.sql
+@@ -0,0 +1,2 @@
++-- Migration 003 rebuilt the messages table without its lookup index.
++CREATE INDEX messages_session_id_idx ON messages (session_id, id DESC);

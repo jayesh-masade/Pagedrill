@@ -1,0 +1,27 @@
+title: Streamed answers arrive all at once
+severity: SEV3
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistTimeToFirstTokenHigh   service=assist-api   env=production
+  Time to first token on GET /ask/stream, measured by the synthetic probe at the
+  edge proxy (http://localhost:8080), rose from 0.1 s to 1.6 s. Total answer time
+  is unchanged at about 1.6 s. Users report that answers no longer type out: the
+  page sits empty and then the whole answer appears. Error rate is zero.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

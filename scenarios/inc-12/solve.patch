@@ -1,0 +1,76 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -25,7 +25,8 @@
+     chat_model: str = "chat-small-1"
+     embedding_model: str = "embed-english-small-v1"
+     embedding_dim: int = 384
+-    llm_timeout_s: float | None = None  # the load balancer limits requests to 60 s
++    llm_timeout_s: float = 10.0  # per attempt
++    llm_deadline_s: float = 15.0  # for one gateway call including all retries
+     llm_max_connections: int = 20
+     llm_max_attempts: int = 4
+     llm_backoff_base_s: float = 0.25
+diff -ruN a/assist/llm.py b/assist/llm.py
+--- a/assist/llm.py
++++ b/assist/llm.py
+@@ -3,6 +3,7 @@
+ import json
+ import logging
+ import random
++import time
+ from collections.abc import AsyncIterator
+ from dataclasses import dataclass
+ 
+@@ -96,12 +97,16 @@
+     async def _post(self, kind: str, path: str, payload: dict) -> tuple[dict, int]:
+         """POST with retries. Returns (response json, attempts used)."""
+         max_attempts = self._settings.llm_max_attempts
++        # A caller is waiting. However the attempts go, give up when the deadline passes.
++        deadline = time.monotonic() + self._settings.llm_deadline_s
+         error: LLMError = LLMError("no attempt made")
+         for attempt in range(1, max_attempts + 1):
+             with tracer.start_as_current_span("llm.attempt") as span:
+                 span.set_attribute("llm.retry.attempt", attempt)
++                remaining = max(deadline - time.monotonic(), 0.05)
+                 try:
+-                    response = await self._http.post(path, json=payload)
++                    timeout = min(self._settings.llm_timeout_s, remaining)
++                    response = await self._http.post(path, json=payload, timeout=timeout)
+                 except httpx.TimeoutException:
+                     outcome, error = "timeout", LLMTimeout("model gateway timed out")
+                 except httpx.TransportError as exc:
+@@ -120,6 +125,8 @@
+                 if isinstance(error, LLMRejected) or attempt == max_attempts:
+                     break
+                 delay = self._retry_delay(attempt, getattr(error, "retry_after", None))
++                if time.monotonic() + delay >= deadline:
++                    break  # no time left for another attempt
+                 span.set_attribute("llm.retry.delay_s", round(delay, 3))
+             log.warning(
+                 "llm_retry",
+diff -ruN a/tests/test_llm.py b/tests/test_llm.py
+--- a/tests/test_llm.py
++++ b/tests/test_llm.py
+@@ -62,9 +62,20 @@
+ 
+ 
+ async def test_retry_after_is_capped():
+-    client, delays, _ = make_client([rate_limited("600"), httpx.Response(200, json=OK_BODY)])
++    client, delays, _ = make_client([rate_limited("600"), httpx.Response(200, json=OK_BODY)], llm_deadline_s=60)
+     await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+     assert delays[0] <= client._settings.llm_retry_after_cap_s + client._settings.llm_backoff_base_s
++
++
++async def test_no_retry_is_started_that_would_outlast_the_deadline():
++    client, delays, requests = make_client([rate_limited("600"), httpx.Response(200, json=OK_BODY)], llm_deadline_s=5)
++    with pytest.raises(LLMRateLimited):
++        await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
++    assert len(requests) == 1 and delays == []
++
++
++def test_gateway_calls_always_have_a_timeout():
++    assert Settings().llm_timeout_s is not None and Settings().llm_timeout_s <= 30
+ 
+ 
+ async def test_backoff_grows_and_is_jittered_without_retry_after():

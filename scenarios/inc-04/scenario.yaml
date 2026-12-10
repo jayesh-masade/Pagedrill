@@ -1,0 +1,27 @@
+title: Assist answers cite too few sources
+severity: SEV3
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistRetrievalShortfall   service=assist-api   env=production
+  Answers in small knowledge bases come back with too few sources. In `partner`
+  answers cite 0 or 1 sources instead of 5, and some are "I don't know".
+  `sre` is partly affected. The large `docs` knowledge base looks almost normal.
+  Latency and error rate are unchanged.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

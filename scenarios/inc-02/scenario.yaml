@@ -1,0 +1,27 @@
+title: Assist error rate above SLO
+severity: SEV1
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistErrorRateHigh   service=assist-api   env=production
+  About half of POST /ask requests and most POST /extract requests are failing
+  with 5xx (SLO: under 1%). The model gateway is rejecting most of our calls with 429. Inbound traffic
+  volume is normal and has not changed since yesterday.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

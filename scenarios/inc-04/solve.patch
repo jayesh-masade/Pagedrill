@@ -1,0 +1,69 @@
+diff -ruN a/assist/retrieval.py b/assist/retrieval.py
+--- a/assist/retrieval.py
++++ b/assist/retrieval.py
+@@ -37,25 +37,52 @@
+         return embedding
+ 
+ 
++SEARCH_SQL = """
++    SELECT c.doc_id, d.title, c.content, 1 - (c.embedding <=> $1) AS similarity
++    FROM chunks c
++    JOIN documents d ON d.id = c.doc_id
++    WHERE c.tenant_id = $2
++    ORDER BY c.embedding <=> $1
++    LIMIT $3
++"""
++
++# Filters by tenant first and sorts afterwards, so it cannot go through the vector index.
++EXACT_SEARCH_SQL = """
++    WITH tenant_chunks AS MATERIALIZED (
++        SELECT doc_id, content, embedding FROM chunks WHERE tenant_id = $2
++    )
++    SELECT t.doc_id, d.title, t.content, 1 - (t.embedding <=> $1) AS similarity
++    FROM tenant_chunks t
++    JOIN documents d ON d.id = t.doc_id
++    ORDER BY t.embedding <=> $1
++    LIMIT $3
++"""
++
++
+ async def vector_search(
+     pool: asyncpg.Pool, embedding: list[float], *, tenant_id: str, limit: int
+ ) -> list[Chunk]:
+     with tracer.start_as_current_span("retrieve") as span:
+         span.set_attribute("retrieval.tenant_id", tenant_id)
+         span.set_attribute("retrieval.top_k", limit)
+-        rows = await pool.fetch(
+-            """
+-            SELECT c.doc_id, d.title, c.content, 1 - (c.embedding <=> $1) AS similarity
+-            FROM chunks c
+-            JOIN documents d ON d.id = c.doc_id
+-            WHERE c.tenant_id = $2
+-            ORDER BY c.embedding <=> $1
+-            LIMIT $3
+-            """,
+-            embedding,
+-            tenant_id,
+-            limit,
+-        )
++        async with pool.acquire() as conn:
++            async with conn.transaction():
++                # An HNSW scan yields its nearest candidates across all tenants and the tenant
++                # filter is applied afterwards, so a tenant that owns few of them gets too few
++                # rows. Iterative scanning keeps going until enough rows pass the filter.
++                await conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
++                rows = await conn.fetch(SEARCH_SQL, embedding, tenant_id, limit)
++            if len(rows) < limit:
++                # Iterative scans stop at hnsw.max_scan_tuples. If the tenant has more chunks
++                # than came back, fall back to an exact search instead of answering from less.
++                available = await conn.fetchval("SELECT count(*) FROM chunks WHERE tenant_id = $1", tenant_id)
++                if len(rows) < min(limit, available):
++                    log.warning(
++                        "retrieval_shortfall",
++                        extra={"tenant_id": tenant_id, "requested": limit, "returned": len(rows), "available": available},
++                    )
++                    span.set_attribute("retrieval.exact_fallback", True)
++                    rows = await conn.fetch(EXACT_SEARCH_SQL, embedding, tenant_id, limit)
+         chunks = [Chunk(r["doc_id"], r["title"], r["content"], float(r["similarity"])) for r in rows]
+         scores = [round(chunk.similarity, 4) for chunk in chunks]
+         span.set_attribute("retrieval.returned", len(chunks))

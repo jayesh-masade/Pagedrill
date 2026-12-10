@@ -1,0 +1,2 @@
+{"offset_s": -3000, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -25, "level": "INFO", "logger": "jobs.kb_publish", "event": "documents_published", "tenant_id": "docs", "documents": ["billing-09", "auth-06", "cli-05", "ops-05"], "reason": "policy update"}

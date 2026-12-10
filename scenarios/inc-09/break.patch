@@ -1,0 +1,34 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/cache.py b/assist/cache.py
+--- a/assist/cache.py
++++ b/assist/cache.py
+@@ -19,12 +19,7 @@
+ 
+ class Cache:
+     def __init__(self, settings: Settings):
+-        self._redis = redis.from_url(
+-            settings.redis_url,
+-            socket_timeout=settings.redis_timeout_s,
+-            socket_connect_timeout=settings.redis_timeout_s,
+-            decode_responses=True,
+-        )
++        self._redis = redis.from_url(settings.redis_url, decode_responses=True)
+ 
+     async def get(self, cache: str, key: str) -> Any | None:
+         try:
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -17,7 +17,6 @@
+     db_pool_max: int = 10
+     db_statement_timeout_ms: int = 250  # interactive queries must be fast
+     redis_url: str = "redis://localhost:6379/0"
+-    redis_timeout_s: float = 0.25
+ 
+     # Model gateway (OpenAI-compatible)
+     llm_base_url: str = "http://localhost:8001/v1"

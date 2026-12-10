@@ -1,0 +1,28 @@
+title: Assist latency far above SLO
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistLatencyHigh   service=assist-api   env=production
+  p95 latency of POST /ask rose from under 0.1 s to about 3 s (SLO: 1 s), and
+  GET /health takes 1.5 s. Error rate is normal and the model gateway and
+  Postgres look healthy. The Redis cluster reported degraded response times after
+  a node replacement at about the same time.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

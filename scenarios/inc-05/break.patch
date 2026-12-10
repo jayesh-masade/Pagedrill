@@ -1,0 +1,98 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -40,7 +40,7 @@
+ 
+     # Generation
+     ask_max_tokens: int = 256
+-    extract_max_tokens: int = 512
++    extract_max_tokens: int = 96
+     context_token_budget: int = 1800
+     history_turns: int = 4
+ 
+diff -ruN a/assist/extract.py b/assist/extract.py
+--- a/assist/extract.py
++++ b/assist/extract.py
+@@ -13,32 +13,62 @@
+ 
+ 
+ class TicketFields(BaseModel):
+-    ticket_id: str | None
+-    customer_email: str | None
+-    workspace: str | None
+-    plan: Literal["Starter", "Team", "Scale", "Enterprise"] | None
+-    summary: str
+-    product_area: str
+-    error_codes: list[str]
+-    requested_actions: list[str]
+-    severity: Literal["low", "medium", "high", "critical"]
++    ticket_id: str | None = None
++    customer_email: str | None = None
++    workspace: str | None = None
++    plan: Literal["Starter", "Team", "Scale", "Enterprise"] | None = None
++    summary: str = ""
++    product_area: str = "other"
++    error_codes: list[str] = []
++    requested_actions: list[str] = []
++    severity: Literal["low", "medium", "high", "critical"] = "low"
+ 
+ 
+ class ExtractionError(LLMError):
+-    """The model did not return a complete, valid extraction."""
++    """The model did not return a usable extraction."""
+ 
+ 
++def _parse_lenient(text: str) -> dict:
++    """Parse the model's JSON, tolerating a document that is not well formed.
++
++    Models occasionally emit JSON that does not parse. Rather than failing the
++    request, keep every member that is complete and close the object.
++    """
++    try:
++        return json.loads(text)
++    except ValueError:
++        pass
++    depth, in_string, escaped, last_complete_member = 0, False, False, None
++    for position, char in enumerate(text):
++        if in_string:
++            if escaped:
++                escaped = False
++            elif char == "\\":
++                escaped = True
++            elif char == '"':
++                in_string = False
++        elif char == '"':
++            in_string = True
++        elif char in "{[":
++            depth += 1
++        elif char in "}]":
++            depth -= 1
++        elif char == "," and depth == 1:
++            last_complete_member = position
++    if last_complete_member is None:
++        raise ValueError("no complete JSON member")
++    log.debug("extract_json_recovered", extra={"kept_chars": last_complete_member})
++    return json.loads(text[:last_complete_member] + "}")
++
++
+ async def extract_ticket(ticket: str, *, llm: LLMClient, settings: Settings) -> TicketFields:
+     result = await llm.chat(
+         build_extract_messages(ticket),
+         max_tokens=settings.extract_max_tokens,
+         response_format={"type": "json_object"},
+     )
+-    if result.finish_reason != "stop":
+-        log.error("extract_incomplete", extra={"finish_reason": result.finish_reason})
+-        raise ExtractionError(f"model output incomplete (finish_reason={result.finish_reason})")
+     try:
+-        return TicketFields.model_validate(json.loads(result.content))
++        return TicketFields.model_validate(_parse_lenient(result.content))
+     except (ValueError, ValidationError) as exc:
+         log.error("extract_invalid", extra={"error": str(exc)[:300]})
+         raise ExtractionError("model output was not a valid extraction") from exc

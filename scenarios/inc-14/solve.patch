@@ -1,0 +1,39 @@
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -104,8 +104,9 @@
+ 
+ 
+ def _answer_cache_key(request: AskRequest, settings: Settings, corpus_version: int) -> str:
+-    """Everything that determines an answer: the question, the corpus version and the models."""
++    """Everything that determines an answer: the tenant, the question, the corpus version and the models."""
+     return make_key(
++        request.tenant_id,
+         corpus_version,
+         normalize_question(request.question),
+         request.top_k or settings.default_top_k,
+@@ -122,7 +123,11 @@
+         cache_key = _answer_cache_key(request, settings, corpus_version)
+         cached = await services.cache.get("answer", cache_key)
+         if cached is not None:
+-            return AskResponse(**{**cached, "cached": True, "trace_id": current_trace_id()})
++            # Defence in depth: an entry records the tenant it was computed for and is only
++            # served to that tenant, whatever key it was found under.
++            if cached.pop("tenant_id", None) == request.tenant_id:
++                return AskResponse(**{**cached, "cached": True, "trace_id": current_trace_id()})
++            log.error("answer_cache_tenant_mismatch", extra={"tenant_id": request.tenant_id})
+ 
+     chunks, messages = await _prepare(request, services)
+     result = await services.llm.chat(messages, max_tokens=settings.ask_max_tokens)
+@@ -136,9 +141,8 @@
+         trace_id=current_trace_id(),
+     )
+     if cache_key is not None and result.finish_reason == "stop":
+-        await services.cache.set(
+-            "answer", cache_key, response.model_dump(exclude={"cached", "trace_id"}), settings.answer_cache_ttl_s
+-        )
++        entry = {"tenant_id": request.tenant_id, **response.model_dump(exclude={"cached", "trace_id"})}
++        await services.cache.set("answer", cache_key, entry, settings.answer_cache_ttl_s)
+     return response
+ 
+ 

@@ -1,0 +1,58 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -35,8 +35,11 @@
+     retrieval_candidates: int = 20
+     default_top_k: int = 5
+     rerank_lexical_weight: float = 0.3
+-    chunk_max_words: int = 120
+-    embed_batch_size: int = 32
++
++    # Ingestion
++    ingest_embedding_model: str = "embed-english-small-v2"
++    ingest_chunk_max_words: int = 120
++    ingest_batch_size: int = 32
+ 
+     # Generation
+     ask_max_tokens: int = 256
+diff -ruN a/assist/ingest.py b/assist/ingest.py
+--- a/assist/ingest.py
++++ b/assist/ingest.py
+@@ -26,17 +26,17 @@
+     """Store documents, replacing any existing version. Returns the number of chunks written."""
+     rows: list[tuple[str, str, int, str]] = []
+     for document in documents:
+-        for index, content in enumerate(chunk_text(document.body, settings.chunk_max_words)):
++        for index, content in enumerate(chunk_text(document.body, settings.ingest_chunk_max_words)):
+             rows.append((document.id, document.tenant_id, index, content))
+ 
+     embeddings: list[list[float]] = []
+     with tracer.start_as_current_span("embed") as span:
+-        span.set_attribute("embedding.model", settings.embedding_model)
++        span.set_attribute("embedding.model", settings.ingest_embedding_model)
+         span.set_attribute("embedding.input_count", len(rows))
+-        for start in range(0, len(rows), settings.embed_batch_size):
+-            batch = rows[start : start + settings.embed_batch_size]
++        for start in range(0, len(rows), settings.ingest_batch_size):
++            batch = rows[start : start + settings.ingest_batch_size]
+             texts = [content for _, _, _, content in batch]
+-            embeddings.extend(await llm.embed(texts, model=settings.embedding_model))
++            embeddings.extend(await llm.embed(texts, model=settings.ingest_embedding_model))
+ 
+     async with pool.acquire() as conn, conn.transaction():
+         await conn.executemany(
+@@ -62,7 +62,7 @@
+             "documents": len(documents),
+             "chunks": len(rows),
+             "tenants": tenants,
+-            "embedding_model": settings.embedding_model,
++            "embedding_model": settings.ingest_embedding_model,
+         },
+     )
+     return len(rows)

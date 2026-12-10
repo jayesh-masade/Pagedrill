@@ -1,0 +1,16 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/routes/ask.py b/assist/routes/ask.py
+--- a/assist/routes/ask.py
++++ b/assist/routes/ask.py
+@@ -45,5 +45,4 @@
+         except LLMError as exc:
+             yield _sse("error", {"detail": str(exc)})
+ 
+-    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+-    return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
++    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})

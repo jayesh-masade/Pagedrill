@@ -1,0 +1,237 @@
+diff -ruN a/assist/llm.py b/assist/llm.py
+--- a/assist/llm.py
++++ b/assist/llm.py
+@@ -135,6 +135,15 @@
+         body, _ = await self._post("embeddings", "/embeddings", {"model": model, "input": texts})
+         return [item["embedding"] for item in sorted(body["data"], key=lambda item: item["index"])]
+ 
++    async def rerank(self, query: str, documents: list[str]) -> list[float]:
++        """Relevance of each document to the query (0 to 1), in input order."""
++        payload = {"model": self._settings.rerank_model, "query": query, "documents": documents}
++        body, _ = await self._post("rerank", "/rerank", payload)
++        scores = [0.0] * len(documents)
++        for result in body["results"]:
++            scores[result["index"]] = result["relevance_score"]
++        return scores
++
+     def _chat_payload(self, messages: list[dict], max_tokens: int, response_format: dict | None) -> dict:
+         payload = {
+             "model": self._settings.chat_model,
+diff -ruN a/assist/main.py b/assist/main.py
+--- a/assist/main.py
++++ b/assist/main.py
+@@ -1,4 +1,5 @@
+ """Application entry point: `uvicorn assist.main:app`."""
++import asyncio
+ import logging
+ from contextlib import asynccontextmanager
+ 
+@@ -10,7 +11,7 @@
+ from assist.config import get_settings
+ from assist.llm import LLMClient, LLMError, LLMRateLimited
+ from assist.logs import setup_logging
+-from assist.metrics import ObservabilityMiddleware
++from assist.metrics import ObservabilityMiddleware, monitor_event_loop
+ from assist.rag import Services
+ from assist.routes import ask, extract, health, ingest
+ from assist.telemetry import setup_tracing
+@@ -34,7 +35,9 @@
+             "embedding_model": settings.embedding_model,
+         },
+     )
++    watchdog = asyncio.create_task(monitor_event_loop())
+     yield
++    watchdog.cancel()
+     await llm.close()
+     await cache.close()
+     await pool.close()
+diff -ruN a/assist/metrics.py b/assist/metrics.py
+--- a/assist/metrics.py
++++ b/assist/metrics.py
+@@ -1,4 +1,5 @@
+ """Prometheus metrics and the request-level observability middleware."""
++import asyncio
+ import logging
+ import time
+ import uuid
+@@ -31,7 +32,29 @@
+ )
+ CACHE_REQUESTS = Counter("assist_cache_requests_total", "Cache lookups", ["cache", "result"])
+ 
++EVENT_LOOP_LAG = Histogram(
++    "assist_event_loop_lag_seconds",
++    "How late the event loop wakes a task that asked to sleep for a fixed interval",
++    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5),
++)
++
+ _QUIET_ROUTES = {"/health", "/metrics"}
++
++
++async def monitor_event_loop(interval_s: float = 0.1) -> None:
++    """Record event loop lag for as long as the service runs.
++
++    Anything that blocks the loop (a synchronous network call, heavy CPU work inside a
++    coroutine) delays every request, including /health. It shows up here first.
++    """
++    watchdog_log = logging.getLogger("assist.eventloop")
++    while True:
++        started = time.perf_counter()
++        await asyncio.sleep(interval_s)
++        lag = max(0.0, time.perf_counter() - started - interval_s)
++        EVENT_LOOP_LAG.observe(lag)
++        if lag > 0.25:
++            watchdog_log.warning("event_loop_blocked", extra={"lag_ms": round(lag * 1000)})
+ 
+ 
+ class ObservabilityMiddleware:
+diff -ruN a/assist/retrieval.py b/assist/retrieval.py
+--- a/assist/retrieval.py
++++ b/assist/retrieval.py
+@@ -3,11 +3,10 @@
+ from dataclasses import dataclass, replace
+ 
+ import asyncpg
+-import httpx
+ 
+ from assist.cache import Cache, make_key
+ from assist.config import Settings
+-from assist.llm import LLMClient, LLMError
++from assist.llm import LLMClient
+ from assist.telemetry import tracer
+ 
+ log = logging.getLogger("assist.retrieval")
+@@ -72,35 +71,16 @@
+         return chunks
+ 
+ 
+-def _relevance_scores(question: str, chunks: list[Chunk], settings: Settings) -> list[float]:
+-    """Relevance of each chunk to the question (0 to 1), from the gateway's rerank model."""
+-    try:
+-        response = httpx.post(
+-            f"{settings.llm_base_url}/rerank",
+-            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+-            json={
+-                "model": settings.rerank_model,
+-                "query": question,
+-                "documents": [f"{chunk.title}. {chunk.content}" for chunk in chunks],
+-            },
+-            timeout=settings.llm_timeout_s,
+-        )
+-        response.raise_for_status()
+-    except httpx.HTTPError as exc:
+-        raise LLMError(f"rerank request failed: {exc!r}") from exc
+-    scores = [0.0] * len(chunks)
+-    for result in response.json()["results"]:
+-        scores[result["index"]] = result["relevance_score"]
+-    return scores
+-
+-
+-def rerank(question: str, chunks: list[Chunk], *, top_k: int, settings: Settings) -> list[Chunk]:
++async def rerank(
++    question: str, chunks: list[Chunk], *, top_k: int, llm: LLMClient, settings: Settings
++) -> list[Chunk]:
+     """Blend vector similarity with the rerank model's relevance score for each chunk."""
+     with tracer.start_as_current_span("rerank") as span:
+         span.set_attribute("rerank.model", settings.rerank_model)
+         span.set_attribute("rerank.input_count", len(chunks))
+         span.set_attribute("rerank.top_k", top_k)
+-        relevance = _relevance_scores(question, chunks, settings) if chunks else []
++        documents = [f"{chunk.title}. {chunk.content}" for chunk in chunks]
++        relevance = await llm.rerank(question, documents) if chunks else []
+         weight = settings.rerank_weight
+         scored = [
+             replace(chunk, score=(1 - weight) * chunk.similarity + weight * score)
+@@ -125,4 +105,4 @@
+     embedding = await embed_query(question, llm=llm, cache=cache, settings=settings)
+     limit = max(settings.retrieval_candidates, top_k)
+     candidates = await vector_search(pool, embedding, tenant_id=tenant_id, limit=limit)
+-    return rerank(question, candidates, top_k=top_k, settings=settings)
++    return await rerank(question, candidates, top_k=top_k, llm=llm, settings=settings)
+diff -ruN a/tests/test_retrieval.py b/tests/test_retrieval.py
+--- a/tests/test_retrieval.py
++++ b/tests/test_retrieval.py
+@@ -1,3 +1,6 @@
++import asyncio
++import inspect
++
+ import pytest
+ 
+ from assist import retrieval
+@@ -10,38 +13,63 @@
+     return Chunk(doc_id=doc_id, title=title, content=content, similarity=similarity)
+ 
+ 
+-def fake_relevance(monkeypatch, scores: list[float]) -> None:
+-    monkeypatch.setattr(retrieval, "_relevance_scores", lambda question, chunks, settings: scores)
++class FakeLLM:
++    """Stands in for the gateway client; rerank must go through it and be awaited."""
+ 
++    def __init__(self, scores: list[float]):
++        self.scores = scores
++        self.calls = 0
+ 
+-def test_rerank_keeps_top_k_by_blended_score(monkeypatch):
++    async def rerank(self, query: str, documents: list[str]) -> list[float]:
++        self.calls += 1
++        await asyncio.sleep(0)  # a real call yields to the event loop here
++        return self.scores
++
++
++@pytest.fixture
++def anyio_backend():
++    return "asyncio"
++
++
++@pytest.mark.anyio
++async def test_rerank_keeps_top_k_by_blended_score():
+     chunks = [
+         chunk("a", "Unrelated text about regions.", 0.80),
+         chunk("b", "The free trial lasts 14 days.", 0.78),
+         chunk("c", "Something else entirely.", 0.40),
+     ]
+-    fake_relevance(monkeypatch, [0.0, 0.75, 0.0])
+-    ranked = rerank("How long does the free trial last?", chunks, top_k=2, settings=Settings())
++    llm = FakeLLM([0.0, 0.75, 0.0])
++    ranked = await rerank("How long does the free trial last?", chunks, top_k=2, llm=llm, settings=Settings())
+     assert [c.doc_id for c in ranked] == ["b", "a"]
+     assert ranked[0].score > ranked[1].score
++    assert llm.calls == 1
+ 
+ 
+-def test_rerank_with_zero_weight_preserves_vector_order(monkeypatch):
++@pytest.mark.anyio
++async def test_rerank_with_zero_weight_preserves_vector_order():
+     chunks = [chunk("a", "free trial", 0.5), chunk("b", "nothing", 0.9)]
+-    fake_relevance(monkeypatch, [1.0, 0.0])
+-    ranked = rerank("free trial", chunks, top_k=2, settings=Settings(rerank_weight=0.0))
++    ranked = await rerank("free trial", chunks, top_k=2, llm=FakeLLM([1.0, 0.0]), settings=Settings(rerank_weight=0.0))
+     assert [c.doc_id for c in ranked] == ["b", "a"]
+ 
+ 
+-def test_rerank_breaks_ties_by_document_id(monkeypatch):
++@pytest.mark.anyio
++async def test_rerank_breaks_ties_by_document_id():
+     chunks = [chunk("b", "same", 0.5), chunk("a", "same", 0.5)]
+-    fake_relevance(monkeypatch, [0.2, 0.2])
+-    assert [c.doc_id for c in rerank("question", chunks, top_k=2, settings=Settings())] == ["a", "b"]
++    ranked = await rerank("question", chunks, top_k=2, llm=FakeLLM([0.2, 0.2]), settings=Settings())
++    assert [c.doc_id for c in ranked] == ["a", "b"]
+ 
+ 
+-def test_rerank_of_nothing_makes_no_gateway_call(monkeypatch):
+-    monkeypatch.setattr(retrieval, "_relevance_scores", lambda *args: pytest.fail("unexpected gateway call"))
+-    assert rerank("question", [], top_k=5, settings=Settings()) == []
++@pytest.mark.anyio
++async def test_rerank_of_nothing_makes_no_gateway_call():
++    llm = FakeLLM([])
++    assert await rerank("question", [], top_k=5, llm=llm, settings=Settings()) == []
++    assert llm.calls == 0
++
++
++def test_retrieval_makes_no_synchronous_http_calls():
++    """A synchronous HTTP call in the request path stalls the event loop for every request."""
++    source = inspect.getsource(retrieval)
++    assert "httpx.post(" not in source and "httpx.get(" not in source and "httpx.Client(" not in source
+ 
+ 
+ def test_fit_to_budget_drops_lowest_ranked_chunks_first():

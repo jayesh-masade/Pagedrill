@@ -1,0 +1,87 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -64,11 +64,11 @@
+     ]
+ 
+ 
+-async def _load_history(pool: asyncpg.Pool, session_id: str | None, turns: int) -> list[dict]:
++async def _load_history(conn: asyncpg.Connection, session_id: str | None, turns: int) -> list[dict]:
+     if not session_id:
+         return []
+     with tracer.start_as_current_span("history") as span:
+-        rows = await pool.fetch(
++        rows = await conn.fetch(
+             "SELECT role, content FROM messages WHERE session_id = $1 ORDER BY id DESC LIMIT $2",
+             session_id,
+             turns * 2,
+@@ -77,16 +77,18 @@
+     return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+ 
+ 
+-async def _save_turn(pool: asyncpg.Pool, session_id: str | None, question: str, answer: str) -> None:
++async def _save_turn(conn: asyncpg.Connection, session_id: str | None, question: str, answer: str) -> None:
+     if not session_id:
+         return
+-    await pool.executemany(
++    await conn.executemany(
+         "INSERT INTO messages (session_id, role, content) VALUES ($1, $2, $3)",
+         [(session_id, "user", question), (session_id, "assistant", answer)],
+     )
+ 
+ 
+-async def _prepare(request: AskRequest, services: Services) -> tuple[list[Chunk], list[dict]]:
++async def _prepare(
++    request: AskRequest, services: Services, conn: asyncpg.Connection
++) -> tuple[list[Chunk], list[dict]]:
+     """Retrieve context and build the chat messages for a question."""
+     settings = services.settings
+     chunks = await retrieve(
+@@ -99,7 +101,7 @@
+         settings=settings,
+     )
+     chunks = fit_to_budget(chunks, settings.context_token_budget)
+-    history = await _load_history(services.pool, request.session_id, settings.history_turns)
++    history = await _load_history(conn, request.session_id, settings.history_turns)
+     return chunks, build_ask_messages(request.question, chunks, history)
+ 
+ 
+@@ -119,9 +121,12 @@
+         if cached is not None:
+             return AskResponse(**{**cached, "cached": True, "trace_id": current_trace_id()})
+ 
+-    chunks, messages = await _prepare(request, services)
++    # One database connection serves the whole request: the history read and the turn write.
++    conn = await services.pool.acquire()
++    chunks, messages = await _prepare(request, services, conn)
+     result = await services.llm.chat(messages, max_tokens=settings.ask_max_tokens)
+-    await _save_turn(services.pool, request.session_id, request.question, result.content)
++    await _save_turn(conn, request.session_id, request.question, result.content)
++    await services.pool.release(conn)
+ 
+     response = AskResponse(
+         answer=result.content,
+@@ -145,12 +150,15 @@
+     Retrieval runs before the first byte is sent, so retrieval failures surface
+     as a normal HTTP error rather than a broken stream.
+     """
+-    chunks, messages = await _prepare(request, services)
++    conn = await services.pool.acquire()
++    chunks, messages = await _prepare(request, services, conn)
++    await services.pool.release(conn)
+ 
+     async def generate() -> AsyncIterator[str | ChatResult]:
+         async for item in services.llm.chat_stream(messages, max_tokens=services.settings.ask_max_tokens):
+             if isinstance(item, ChatResult):
+-                await _save_turn(services.pool, request.session_id, request.question, item.content)
++                async with services.pool.acquire() as turn_conn:
++                    await _save_turn(turn_conn, request.session_id, request.question, item.content)
+             yield item
+ 
+     return _sources(chunks), generate()

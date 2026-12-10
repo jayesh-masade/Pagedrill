@@ -1,0 +1,200 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -27,10 +27,8 @@
+     embedding_dim: int = 384
+     llm_timeout_s: float = 10.0
+     llm_max_connections: int = 20
+-    llm_max_attempts: int = 4
+-    llm_backoff_base_s: float = 0.25
+-    llm_backoff_cap_s: float = 4.0
+-    llm_retry_after_cap_s: float = 20.0
++    llm_retry_attempts: int = 8
++    llm_retry_delay_s: float = 0.2
+ 
+     # Retrieval
+     retrieval_candidates: int = 20
+diff -ruN a/assist/llm.py b/assist/llm.py
+--- a/assist/llm.py
++++ b/assist/llm.py
+@@ -2,7 +2,6 @@
+ import asyncio
+ import json
+ import logging
+-import random
+ from collections.abc import AsyncIterator
+ from dataclasses import dataclass
+ 
+@@ -46,13 +45,6 @@
+     attempts: int
+ 
+ 
+-def _parse_retry_after(response: httpx.Response) -> float | None:
+-    try:
+-        return max(0.0, float(response.headers["retry-after"]))
+-    except (KeyError, ValueError):
+-        return None
+-
+-
+ class LLMClient:
+     def __init__(self, settings: Settings, http: httpx.AsyncClient | None = None):
+         self._settings = settings
+@@ -63,28 +55,20 @@
+             limits=httpx.Limits(max_connections=settings.llm_max_connections),
+         )
+         self._sleep = asyncio.sleep
+-        self._random = random.Random()
+ 
+     async def close(self) -> None:
+         await self._http.aclose()
+ 
+-    def _retry_delay(self, attempt: int, retry_after: float | None) -> float:
+-        """Seconds to wait before the next attempt (attempt is the 1-based one that just failed)."""
+-        settings = self._settings
+-        if retry_after is not None:
+-            # The server told us when capacity returns; add jitter so clients do not return in lockstep.
+-            return min(retry_after, settings.llm_retry_after_cap_s) + self._random.uniform(
+-                0, settings.llm_backoff_base_s
+-            )
+-        ceiling = min(settings.llm_backoff_cap_s, settings.llm_backoff_base_s * 2 ** (attempt - 1))
+-        return self._random.uniform(ceiling / 2, ceiling)
++    def _retry_delay(self) -> float:
++        """Seconds to pause before the next attempt."""
++        return self._settings.llm_retry_delay_s
+ 
+     def _classify(self, response: httpx.Response) -> tuple[str, LLMError | None]:
+         """Map a response to (outcome label, error). A None error means success."""
+         if response.status_code < 400:
+             return "ok", None
+         if response.status_code == 429:
+-            return "rate_limited", LLMRateLimited("model gateway rate limit", _parse_retry_after(response))
++            return "rate_limited", LLMRateLimited("model gateway rate limit")
+         if response.status_code >= 500:
+             return "error", LLMError(f"model gateway returned {response.status_code}")
+         try:
+@@ -95,7 +79,7 @@
+ 
+     async def _post(self, kind: str, path: str, payload: dict) -> tuple[dict, int]:
+         """POST with retries. Returns (response json, attempts used)."""
+-        max_attempts = self._settings.llm_max_attempts
++        max_attempts = self._settings.llm_retry_attempts
+         error: LLMError = LLMError("no attempt made")
+         for attempt in range(1, max_attempts + 1):
+             with tracer.start_as_current_span("llm.attempt") as span:
+@@ -119,7 +103,7 @@
+ 
+                 if isinstance(error, LLMRejected) or attempt == max_attempts:
+                     break
+-                delay = self._retry_delay(attempt, getattr(error, "retry_after", None))
++                delay = self._retry_delay()
+                 span.set_attribute("llm.retry.delay_s", round(delay, 3))
+             log.warning(
+                 "llm_retry",
+@@ -172,7 +156,7 @@
+         Only failures before the first byte of the response are retried.
+         """
+         payload = {**self._chat_payload(messages, max_tokens, None), "stream": True}
+-        max_attempts = self._settings.llm_max_attempts
++        max_attempts = self._settings.llm_retry_attempts
+         with tracer.start_as_current_span("llm.chat") as span:
+             span.set_attribute("llm.model", self._settings.chat_model)
+             span.set_attribute("llm.max_tokens", max_tokens)
+@@ -217,7 +201,7 @@
+ 
+                 if isinstance(error, LLMRejected) or attempt == max_attempts:
+                     break
+-                await self._sleep(self._retry_delay(attempt, getattr(error, "retry_after", None)))
++                await self._sleep(self._retry_delay())
+ 
+             LLM_ATTEMPTS_PER_CALL.labels("chat").observe(attempt)
+             raise error
+diff -ruN a/tests/test_llm.py b/tests/test_llm.py
+--- a/tests/test_llm.py
++++ b/tests/test_llm.py
+@@ -40,9 +40,8 @@
+     return client, delays, requests
+ 
+ 
+-def rate_limited(retry_after: str | None = None) -> httpx.Response:
+-    headers = {"Retry-After": retry_after} if retry_after is not None else {}
+-    return httpx.Response(429, json={"error": {"message": "slow down"}}, headers=headers)
++def rate_limited() -> httpx.Response:
++    return httpx.Response(429, json={"error": {"message": "slow down"}})
+ 
+ 
+ async def test_success_needs_one_attempt():
+@@ -53,32 +52,23 @@
+     assert delays == [] and len(requests) == 1
+ 
+ 
+-async def test_retry_waits_at_least_as_long_as_retry_after():
+-    client, delays, _ = make_client([rate_limited("3"), httpx.Response(200, json=OK_BODY)])
++async def test_rate_limited_call_is_retried_after_the_configured_pause():
++    client, delays, _ = make_client([rate_limited(), httpx.Response(200, json=OK_BODY)])
+     result = await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+     assert result.attempts == 2
+-    assert len(delays) == 1
+-    assert 3.0 <= delays[0] <= 3.0 + client._settings.llm_backoff_base_s
++    assert delays == [client._settings.llm_retry_delay_s]
+ 
+ 
+-async def test_retry_after_is_capped():
+-    client, delays, _ = make_client([rate_limited("600"), httpx.Response(200, json=OK_BODY)])
+-    await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+-    assert delays[0] <= client._settings.llm_retry_after_cap_s + client._settings.llm_backoff_base_s
+-
+-
+-async def test_backoff_grows_and_is_jittered_without_retry_after():
++async def test_server_errors_are_retried_until_one_succeeds():
+     responses = [httpx.Response(503) for _ in range(3)] + [httpx.Response(200, json=OK_BODY)]
+-    client, delays, _ = make_client(responses, llm_backoff_base_s=1.0, llm_backoff_cap_s=3.0)
+-    await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+-    assert len(delays) == 3
+-    for delay, ceiling in zip(delays, (1.0, 2.0, 3.0)):
+-        assert ceiling / 2 <= delay <= ceiling
+-    assert len(set(delays)) == 3  # jitter: no two waits are identical
++    client, delays, _ = make_client(responses, llm_retry_delay_s=0.05)
++    result = await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
++    assert result.attempts == 4
++    assert delays == [0.05, 0.05, 0.05]
+ 
+ 
+ async def test_attempts_are_bounded_and_the_last_error_is_raised():
+-    client, delays, requests = make_client([rate_limited("0") for _ in range(10)], llm_max_attempts=4)
++    client, delays, requests = make_client([rate_limited() for _ in range(10)], llm_retry_attempts=4)
+     with pytest.raises(LLMRateLimited):
+         await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+     assert len(requests) == 4
+@@ -94,7 +84,7 @@
+ 
+ 
+ async def test_timeouts_are_retried_then_raised():
+-    client, _, requests = make_client([httpx.ReadTimeout("slow") for _ in range(2)], llm_max_attempts=2)
++    client, _, requests = make_client([httpx.ReadTimeout("slow") for _ in range(2)], llm_retry_attempts=2)
+     with pytest.raises(LLMTimeout):
+         await client.chat([{"role": "user", "content": "hi"}], max_tokens=16)
+     assert len(requests) == 2
+@@ -120,7 +110,7 @@
+         'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2}}\n\n'
+         "data: [DONE]\n\n"
+     )
+-    client, _, _ = make_client([rate_limited("0"), httpx.Response(200, text=sse)])
++    client, _, _ = make_client([rate_limited(), httpx.Response(200, text=sse)])
+     items = [item async for item in client.chat_stream([{"role": "user", "content": "hi"}], max_tokens=16)]
+     assert items[:2] == ["Hel", "lo"]
+     result = items[-1]
+@@ -129,7 +119,7 @@
+ 
+ 
+ async def test_stream_raises_after_exhausting_attempts():
+-    client, _, requests = make_client([httpx.Response(500) for _ in range(3)], llm_max_attempts=3)
++    client, _, requests = make_client([httpx.Response(500) for _ in range(3)], llm_retry_attempts=3)
+     with pytest.raises(LLMError):
+         async for _ in client.chat_stream([{"role": "user", "content": "hi"}], max_tokens=16):
+             pass

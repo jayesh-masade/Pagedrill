@@ -1,0 +1,28 @@
+title: Assist does not recover after a gateway blip
+severity: SEV1
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistRequestsHanging   service=assist-api   env=production
+  The model gateway had a short outage that ended minutes ago, but assist-api has
+  not recovered. POST /ask requests hang until the client gives up and GET /health
+  returns 503 with postgres "failed". POST /extract still works. Postgres itself is
+  healthy and mostly idle. Restarting an instance fixes it until the next gateway blip.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

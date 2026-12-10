@@ -1,0 +1,29 @@
+title: Assist answer accuracy below SLO
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistEvalAccuracyLow   service=assist-api   env=production
+  The scheduled golden-set eval dropped from 100% to 38% answer accuracy.
+  Support reports the assistant answering "I don't know" to routine questions,
+  mostly in the main `docs` knowledge base. Latency and error rate look normal.
+
+# Seconds of background traffic before and after the incident is rolled in.
+load:
+  before_s: 8
+  after_s: 12
+
+# A tier only counts when every tier below it passes. Names are shown to the
+# player, so keep them free of spoilers.
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

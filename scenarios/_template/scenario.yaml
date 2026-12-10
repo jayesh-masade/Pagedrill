@@ -1,0 +1,30 @@
+# Copy this folder to scenarios/inc-NN and fill it in. See "Authoring a scenario" in the README.
+#
+# title and alert are shown to the player: describe the SYMPTOM only, never the cause.
+title: One-line alert title
+severity: SEV2          # SEV1 | SEV2 | SEV3, cosmetic
+timebox_minutes: 8
+alert: |
+  [FIRING] AlertName   service=assist-api   env=production
+  What the pager says: which number moved, from what to what, and who is affected.
+
+# Seconds of background traffic before and after the incident is rolled in.
+load:
+  before_s: 8
+  after_s: 12
+
+# A tier only counts when every tier below it passes. Weights should add up to 100.
+# Tier names are shown to the player, so keep them generic.
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

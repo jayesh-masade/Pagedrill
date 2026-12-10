@@ -1,0 +1,27 @@
+title: Assistant quotes outdated policies
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistAnswerComplaints   service=assist-api   env=production
+  Support escalated several customer complaints: the assistant still quotes the old
+  refund window, session timeout, log retention and maintenance day, although the
+  updated policy documents were published to the knowledge base this morning.
+  The scheduled golden-set eval is at 100%. Latency and error rate are normal.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

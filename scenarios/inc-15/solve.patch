@@ -1,0 +1,64 @@
+diff -ruN a/assist/extract.py b/assist/extract.py
+--- a/assist/extract.py
++++ b/assist/extract.py
+@@ -28,16 +28,6 @@
+     """The model did not return a complete, valid extraction."""
+ 
+ 
+-_DEFAULTS = {"summary": "", "product_area": "other", "error_codes": [], "requested_actions": [], "severity": "low"}
+-
+-
+-def _with_defaults(data: dict) -> dict:
+-    """Give a field a neutral value when the model leaves it out, so that one missing
+-    key does not fail the whole ticket."""
+-    present = {name: value for name, value in data.items() if value is not None}
+-    return {**dict.fromkeys(TicketFields.model_fields), **_DEFAULTS, **present}
+-
+-
+ async def extract_ticket(ticket: str, *, llm: LLMClient, settings: Settings) -> TicketFields:
+     result = await llm.chat(
+         build_extract_messages(ticket),
+@@ -48,7 +38,7 @@
+         log.error("extract_incomplete", extra={"finish_reason": result.finish_reason})
+         raise ExtractionError(f"model output incomplete (finish_reason={result.finish_reason})")
+     try:
+-        return TicketFields.model_validate(_with_defaults(json.loads(result.content)))
++        return TicketFields.model_validate(json.loads(result.content))
+     except (ValueError, ValidationError) as exc:
+         log.error("extract_invalid", extra={"error": str(exc)[:300]})
+         raise ExtractionError("model output was not a valid extraction") from exc
+diff -ruN a/assist/prompts.py b/assist/prompts.py
+--- a/assist/prompts.py
++++ b/assist/prompts.py
+@@ -11,9 +11,9 @@
+ 
+ EXTRACT_SYSTEM_PROMPT = (
+     "You extract structured data from customer support tickets. "
+-    "Reply with one JSON object and nothing else. "
+-    "Keys: ticket_id, customer_email, workspace, plan, summary, area, error_codes, actions, severity. "
+-    "Use null when the ticket does not say."
++    "Respond with a single JSON object and nothing else, using exactly these keys: "
++    "ticket_id, customer_email, workspace, plan, summary, product_area, error_codes, "
++    "requested_actions, severity. Use null when a value is not present in the ticket."
+ )
+ 
+ 
+diff -ruN a/tests/test_extract_contract.py b/tests/test_extract_contract.py
+--- a/tests/test_extract_contract.py
++++ b/tests/test_extract_contract.py
+@@ -0,0 +1,15 @@
++"""The extraction prompt and the response model must name the same fields."""
++import re
++
++from assist.extract import TicketFields
++from assist.prompts import EXTRACT_SYSTEM_PROMPT
++
++
++def test_prompt_asks_for_exactly_the_fields_of_the_response_model():
++    listed = re.search(r"keys: ([a-z_, ]+)\.", EXTRACT_SYSTEM_PROMPT)
++    assert listed, "the prompt no longer lists the keys"
++    assert [key.strip() for key in listed.group(1).split(",")] == list(TicketFields.model_fields)
++
++
++def test_every_field_is_required():
++    assert all(field.is_required() for field in TicketFields.model_fields.values())

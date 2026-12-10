@@ -1,0 +1,27 @@
+title: Assist 5xx in long conversations
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistErrorRateHigh   service=assist-api   env=production
+  About one in eight POST /ask requests fails with 502. Every failure is in one of
+  the support desk's long-running conversations (session ids agent-desk-01 to 05).
+  New conversations and one-off questions are fine. Prompt tokens per chat
+  completion have been climbing since the last release.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

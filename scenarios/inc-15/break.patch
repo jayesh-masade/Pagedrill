@@ -1,0 +1,51 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/extract.py b/assist/extract.py
+--- a/assist/extract.py
++++ b/assist/extract.py
+@@ -28,6 +28,16 @@
+     """The model did not return a complete, valid extraction."""
+ 
+ 
++_DEFAULTS = {"summary": "", "product_area": "other", "error_codes": [], "requested_actions": [], "severity": "low"}
++
++
++def _with_defaults(data: dict) -> dict:
++    """Give a field a neutral value when the model leaves it out, so that one missing
++    key does not fail the whole ticket."""
++    present = {name: value for name, value in data.items() if value is not None}
++    return {**dict.fromkeys(TicketFields.model_fields), **_DEFAULTS, **present}
++
++
+ async def extract_ticket(ticket: str, *, llm: LLMClient, settings: Settings) -> TicketFields:
+     result = await llm.chat(
+         build_extract_messages(ticket),
+@@ -38,7 +48,7 @@
+         log.error("extract_incomplete", extra={"finish_reason": result.finish_reason})
+         raise ExtractionError(f"model output incomplete (finish_reason={result.finish_reason})")
+     try:
+-        return TicketFields.model_validate(json.loads(result.content))
++        return TicketFields.model_validate(_with_defaults(json.loads(result.content)))
+     except (ValueError, ValidationError) as exc:
+         log.error("extract_invalid", extra={"error": str(exc)[:300]})
+         raise ExtractionError("model output was not a valid extraction") from exc
+diff -ruN a/assist/prompts.py b/assist/prompts.py
+--- a/assist/prompts.py
++++ b/assist/prompts.py
+@@ -11,9 +11,9 @@
+ 
+ EXTRACT_SYSTEM_PROMPT = (
+     "You extract structured data from customer support tickets. "
+-    "Respond with a single JSON object and nothing else, using exactly these keys: "
+-    "ticket_id, customer_email, workspace, plan, summary, product_area, error_codes, "
+-    "requested_actions, severity. Use null when a value is not present in the ticket."
++    "Reply with one JSON object and nothing else. "
++    "Keys: ticket_id, customer_email, workspace, plan, summary, area, error_codes, actions, severity. "
++    "Use null when the ticket does not say."
+ )
+ 
+ 

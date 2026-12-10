@@ -1,0 +1,2 @@
+{"offset_s": -240, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0"}
+{"offset_s": -20, "level": "WARNING", "logger": "some.component", "event": "something_noteworthy", "detail": "offset_s is seconds relative to the moment the incident is rolled in"}

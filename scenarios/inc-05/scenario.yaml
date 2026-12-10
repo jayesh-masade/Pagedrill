@@ -1,0 +1,27 @@
+title: Urgent tickets landing in the low-priority queue
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] TicketSeverityMixAnomaly   service=assist-api   env=production
+  The share of support tickets triaged as high or critical fell from 50% to
+  10% since the last release. Support leads found outage tickets sitting
+  in the low-priority queue with no requested actions attached.
+  POST /extract error rate is 0% and latency is normal.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

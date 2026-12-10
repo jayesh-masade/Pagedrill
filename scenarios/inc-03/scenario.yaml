@@ -1,0 +1,27 @@
+title: Assist 5xx on conversation follow-ups
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistErrorRateHigh   service=assist-api   env=production
+  About a quarter of POST /ask requests are failing with 500. Every failure is a
+  question asked inside a conversation (a request with a session_id). One-off
+  questions are answered normally. Postgres CPU is far above its usual level.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

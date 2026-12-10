@@ -1,0 +1,27 @@
+title: Tickets arrive without category or actions
+severity: SEV2
+timebox_minutes: 8
+alert: |
+  [FIRING] TicketRoutingAnomaly   service=assist-api   env=production
+  Since the last release every ticket extracted by POST /extract has product area
+  "other" and an empty list of requested actions, so the ticketing tool routes
+  everything to the general queue. Other fields (customer, plan, severity, error
+  codes) look right. Error rate is 0% and latency is normal.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

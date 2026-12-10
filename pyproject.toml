@@ -1,0 +1,11 @@
+[project]
+name = "oncall-lab"
+version = "0.1.0"
+description = "Local on-call console lab for practising production AI-backend debugging"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "app"]
+testpaths = ["tests", "app/tests"]
+addopts = "-ra"
+markers = ["integration: needs the docker compose stack running"]

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launcher for the lab CLI; works from any directory without activating the venv.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" && exec "$ROOT/.venv/bin/python" -m lab "$@"

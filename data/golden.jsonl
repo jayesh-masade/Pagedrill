@@ -1,0 +1,40 @@
+{"id": "g01", "tenant_id": "docs", "question": "How long does the free trial last?", "answer": "14 days", "gold_doc_id": "billing-06"}
+{"id": "g02", "tenant_id": "docs", "question": "How much does the Team plan cost per month?", "answer": "299 dollars", "gold_doc_id": "billing-03"}
+{"id": "g03", "tenant_id": "docs", "question": "What is overage billed at on the Scale plan?", "answer": "12 dollars", "gold_doc_id": "billing-04"}
+{"id": "g04", "tenant_id": "docs", "question": "What discount do customers receive with annual billing?", "answer": "15 percent", "gold_doc_id": "billing-07"}
+{"id": "g05", "tenant_id": "docs", "question": "How many seats are Starter workspaces limited to?", "answer": "3 seats", "gold_doc_id": "billing-01"}
+{"id": "g06", "tenant_id": "docs", "question": "How many times does Halyard retry the charge after a failed payment?", "answer": "three times", "gold_doc_id": "billing-13"}
+{"id": "g07", "tenant_id": "docs", "question": "Which plans include SAML single sign-on?", "answer": "Scale and Enterprise", "gold_doc_id": "auth-02"}
+{"id": "g08", "tenant_id": "docs", "question": "What is the minimum length for passwords?", "answer": "12 characters", "gold_doc_id": "auth-05"}
+{"id": "g09", "tenant_id": "docs", "question": "How many active API keys can a workspace have?", "answer": "25 active API keys", "gold_doc_id": "auth-07"}
+{"id": "g10", "tenant_id": "docs", "question": "How long does the old key stay valid when an API key is rotated?", "answer": "24 hours", "gold_doc_id": "auth-08"}
+{"id": "g11", "tenant_id": "docs", "question": "For how long can a deleted workspace be restored?", "answer": "21 days", "gold_doc_id": "auth-12"}
+{"id": "g12", "tenant_id": "docs", "question": "Which PostgreSQL version does the PostgreSQL source require?", "answer": "version 11", "gold_doc_id": "conn-02"}
+{"id": "g13", "tenant_id": "docs", "question": "What binlog format does the MySQL source require?", "answer": "ROW", "gold_doc_id": "conn-04"}
+{"id": "g14", "tenant_id": "docs", "question": "Which MongoDB version do change streams require?", "answer": "4.4", "gold_doc_id": "conn-06"}
+{"id": "g15", "tenant_id": "docs", "question": "What is the maximum size of events the webhook source accepts?", "answer": "1 megabyte", "gold_doc_id": "conn-13"}
+{"id": "g16", "tenant_id": "docs", "question": "How much memory does a custom connector sandbox have?", "answer": "2 gigabytes", "gold_doc_id": "conn-16"}
+{"id": "g17", "tenant_id": "docs", "question": "What authentication does the Snowflake destination use?", "answer": "key pair authentication", "gold_doc_id": "dest-02"}
+{"id": "g18", "tenant_id": "docs", "question": "Which table engine does the ClickHouse destination create tables with?", "answer": "ReplacingMergeTree", "gold_doc_id": "dest-07"}
+{"id": "g19", "tenant_id": "docs", "question": "What is the minimum sync interval on the Team plan?", "answer": "15 minutes on the Team plan", "gold_doc_id": "pipe-02"}
+{"id": "g20", "tenant_id": "docs", "question": "How many times are failed syncs retried automatically?", "answer": "5 times", "gold_doc_id": "pipe-09"}
+{"id": "g21", "tenant_id": "docs", "question": "How many pipelines can a Starter workspace have?", "answer": "5 pipelines", "gold_doc_id": "pipe-13"}
+{"id": "g22", "tenant_id": "docs", "question": "How many concurrent backfills can a workspace run?", "answer": "3 concurrent backfills", "gold_doc_id": "pipe-08"}
+{"id": "g23", "tenant_id": "docs", "question": "How many levels deep is nested data flattened?", "answer": "3 levels", "gold_doc_id": "schema-08"}
+{"id": "g24", "tenant_id": "docs", "question": "Which hashing algorithm do hashed columns use?", "answer": "SHA-256", "gold_doc_id": "schema-03"}
+{"id": "g25", "tenant_id": "docs", "question": "What is the API rate limit per workspace?", "answer": "600 requests per minute", "gold_doc_id": "api-03"}
+{"id": "g26", "tenant_id": "docs", "question": "Which header is the webhook signature sent in?", "answer": "X-Halyard-Signature", "gold_doc_id": "api-06"}
+{"id": "g27", "tenant_id": "docs", "question": "In which file does the CLI store the login token?", "answer": "~/.halyard/credentials", "gold_doc_id": "cli-02"}
+{"id": "g28", "tenant_id": "docs", "question": "How long are audit logs retained on the Enterprise plan?", "answer": "400 days", "gold_doc_id": "sec-04"}
+{"id": "g29", "tenant_id": "docs", "question": "What does error HAL-2010 mean?", "answer": "binary log position", "gold_doc_id": "err-03"}
+{"id": "g30", "tenant_id": "docs", "question": "What is the uptime SLA on the Enterprise plan?", "answer": "99.95 percent", "gold_doc_id": "ops-02"}
+{"id": "g31", "tenant_id": "sre", "question": "Within how many minutes must a page be acknowledged?", "answer": "within 5 minutes", "gold_doc_id": "sre-02"}
+{"id": "g32", "tenant_id": "sre", "question": "When is the postmortem draft due?", "answer": "5 business days", "gold_doc_id": "sre-05"}
+{"id": "g33", "tenant_id": "sre", "question": "What percent of traffic does the canary receive during a deploy?", "answer": "5 percent of traffic", "gold_doc_id": "sre-06"}
+{"id": "g34", "tenant_id": "sre", "question": "What is the recovery time objective for control-plane database failover?", "answer": "15 minutes", "gold_doc_id": "sre-09"}
+{"id": "g35", "tenant_id": "sre", "question": "How often are internal database credentials rotated?", "answer": "every 60 days", "gold_doc_id": "sre-13"}
+{"id": "g36", "tenant_id": "sre", "question": "At what sync queue depth should workers be scaled out?", "answer": "20,000 jobs", "gold_doc_id": "sre-10"}
+{"id": "g37", "tenant_id": "partner", "question": "What resale margin do Premier partners receive?", "answer": "30 percent", "gold_doc_id": "partner-02"}
+{"id": "g38", "tenant_id": "partner", "question": "How long is a deal registration valid?", "answer": "90 days", "gold_doc_id": "partner-03"}
+{"id": "g39", "tenant_id": "partner", "question": "What is the referral payout?", "answer": "10 percent of first-year contract revenue", "gold_doc_id": "partner-04"}
+{"id": "g40", "tenant_id": "partner", "question": "How many not-for-resale workspaces can each partner have?", "answer": "3 not-for-resale workspaces", "gold_doc_id": "partner-05"}

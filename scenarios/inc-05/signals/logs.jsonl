@@ -1,0 +1,2 @@
+{"offset_s": -1800, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -60, "level": "WARNING", "logger": "support.routing", "event": "queue_mix_anomaly", "queue": "low-priority", "share_last_hour": 0.91, "share_baseline": 0.48}

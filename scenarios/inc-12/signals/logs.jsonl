@@ -1,0 +1,3 @@
+{"offset_s": -2100, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -30, "level": "WARNING", "logger": "model-gateway", "event": "provider_notice", "detail": "brown-out on chat-small-1: some requests accepted but not answered"}
+{"offset_s": -5, "level": "ERROR", "logger": "load-balancer", "event": "upstream_request_timeout", "target": "assist-api-1", "path": "/ask", "timeout_s": 60}

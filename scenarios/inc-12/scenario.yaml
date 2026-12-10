@@ -1,0 +1,29 @@
+title: Assist stopped answering after a gateway brown-out
+severity: SEV1
+timebox_minutes: 8
+alert: |
+  [FIRING] AssistRequestsHanging   service=assist-api   env=production
+  POST /ask and POST /extract requests hang until the load balancer cuts them off
+  at 60 s. It began during a model gateway brown-out in which some calls never got
+  a response. The gateway reports healthy again, but assist-api has not recovered.
+  GET /health is green, Postgres and Redis are fine, and repeated questions that
+  were asked earlier are still answered instantly.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

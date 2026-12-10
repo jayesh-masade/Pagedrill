@@ -1,0 +1,157 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -1,6 +1,7 @@
+ """Service configuration. Every field can be overridden with an ASSIST_<NAME> env var."""
+ from functools import lru_cache
+ 
++from pydantic import Field
+ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+ 
+@@ -40,7 +41,8 @@
+ 
+     # Generation
+     ask_max_tokens: int = 256
+-    extract_max_tokens: int = 96
++    # A full ticket extraction needs up to about 200 tokens; a smaller budget cuts the JSON off.
++    extract_max_tokens: int = Field(512, ge=256)
+     context_token_budget: int = 1800
+     history_turns: int = 4
+ 
+diff -ruN a/assist/extract.py b/assist/extract.py
+--- a/assist/extract.py
++++ b/assist/extract.py
+@@ -13,62 +13,32 @@
+ 
+ 
+ class TicketFields(BaseModel):
+-    ticket_id: str | None = None
+-    customer_email: str | None = None
+-    workspace: str | None = None
+-    plan: Literal["Starter", "Team", "Scale", "Enterprise"] | None = None
+-    summary: str = ""
+-    product_area: str = "other"
+-    error_codes: list[str] = []
+-    requested_actions: list[str] = []
+-    severity: Literal["low", "medium", "high", "critical"] = "low"
++    ticket_id: str | None
++    customer_email: str | None
++    workspace: str | None
++    plan: Literal["Starter", "Team", "Scale", "Enterprise"] | None
++    summary: str
++    product_area: str
++    error_codes: list[str]
++    requested_actions: list[str]
++    severity: Literal["low", "medium", "high", "critical"]
+ 
+ 
+ class ExtractionError(LLMError):
+-    """The model did not return a usable extraction."""
++    """The model did not return a complete, valid extraction."""
+ 
+ 
+-def _parse_lenient(text: str) -> dict:
+-    """Parse the model's JSON, tolerating a document that is not well formed.
+-
+-    Models occasionally emit JSON that does not parse. Rather than failing the
+-    request, keep every member that is complete and close the object.
+-    """
+-    try:
+-        return json.loads(text)
+-    except ValueError:
+-        pass
+-    depth, in_string, escaped, last_complete_member = 0, False, False, None
+-    for position, char in enumerate(text):
+-        if in_string:
+-            if escaped:
+-                escaped = False
+-            elif char == "\\":
+-                escaped = True
+-            elif char == '"':
+-                in_string = False
+-        elif char == '"':
+-            in_string = True
+-        elif char in "{[":
+-            depth += 1
+-        elif char in "}]":
+-            depth -= 1
+-        elif char == "," and depth == 1:
+-            last_complete_member = position
+-    if last_complete_member is None:
+-        raise ValueError("no complete JSON member")
+-    log.debug("extract_json_recovered", extra={"kept_chars": last_complete_member})
+-    return json.loads(text[:last_complete_member] + "}")
+-
+-
+ async def extract_ticket(ticket: str, *, llm: LLMClient, settings: Settings) -> TicketFields:
+     result = await llm.chat(
+         build_extract_messages(ticket),
+         max_tokens=settings.extract_max_tokens,
+         response_format={"type": "json_object"},
+     )
++    if result.finish_reason != "stop":
++        log.error("extract_incomplete", extra={"finish_reason": result.finish_reason})
++        raise ExtractionError(f"model output incomplete (finish_reason={result.finish_reason})")
+     try:
+-        return TicketFields.model_validate(_parse_lenient(result.content))
++        return TicketFields.model_validate(json.loads(result.content))
+     except (ValueError, ValidationError) as exc:
+         log.error("extract_invalid", extra={"error": str(exc)[:300]})
+         raise ExtractionError("model output was not a valid extraction") from exc
+diff -ruN a/tests/test_extract.py b/tests/test_extract.py
+--- a/tests/test_extract.py
++++ b/tests/test_extract.py
+@@ -0,0 +1,52 @@
++"""Extraction must fail loudly when the model output is cut off."""
++import pytest
++
++from assist.config import Settings
++from assist.extract import ExtractionError, extract_ticket
++from assist.llm import ChatResult
++
++pytestmark = pytest.mark.anyio
++
++COMPLETE = (
++    '{"ticket_id": "TKT-1", "customer_email": "a@b.example", "workspace": "w", "plan": "Team", '
++    '"summary": "s", "product_area": "billing", "error_codes": [], '
++    '"requested_actions": ["Please help."], "severity": "critical"}'
++)
++
++
++@pytest.fixture
++def anyio_backend():
++    return "asyncio"
++
++
++class FakeLLM:
++    def __init__(self, content: str, finish_reason: str):
++        self.result = ChatResult(content, finish_reason, prompt_tokens=10, completion_tokens=10, attempts=1)
++        self.max_tokens = None
++
++    async def chat(self, messages, *, max_tokens, response_format=None):
++        self.max_tokens = max_tokens
++        return self.result
++
++
++async def test_complete_output_is_parsed():
++    fields = await extract_ticket("ticket", llm=FakeLLM(COMPLETE, "stop"), settings=Settings())
++    assert fields.severity == "critical"
++    assert fields.requested_actions == ["Please help."]
++
++
++async def test_output_cut_off_by_the_token_limit_is_an_error():
++    cut_off = COMPLETE[: COMPLETE.index('"requested_actions"') + 30]
++    with pytest.raises(ExtractionError):
++        await extract_ticket("ticket", llm=FakeLLM(cut_off, "length"), settings=Settings())
++
++
++async def test_missing_fields_are_an_error_not_a_default():
++    partial = '{"ticket_id": "TKT-1", "customer_email": null, "workspace": null, "plan": null, "summary": "s"}'
++    with pytest.raises(ExtractionError):
++        await extract_ticket("ticket", llm=FakeLLM(partial, "stop"), settings=Settings())
++
++
++def test_extraction_budget_cannot_be_set_below_a_full_ticket():
++    with pytest.raises(ValueError):
++        Settings(extract_max_tokens=96)

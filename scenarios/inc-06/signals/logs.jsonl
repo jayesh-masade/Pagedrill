@@ -1,0 +1,4 @@
+{"offset_s": -2400, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -40, "level": "WARNING", "logger": "model-gateway", "event": "provider_notice", "detail": "elevated latency on all model endpoints, about 300 ms per call"}
+{"offset_s": -12, "level": "ERROR", "logger": "load-balancer", "event": "health_check_timeout", "target": "assist-api-2", "path": "/health", "timeout_s": 2}
+{"offset_s": -6, "level": "ERROR", "logger": "load-balancer", "event": "target_removed_from_rotation", "target": "assist-api-2", "consecutive_failures": 3}

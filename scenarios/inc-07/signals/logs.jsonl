@@ -1,0 +1,2 @@
+{"offset_s": -1500, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -20, "level": "WARNING", "logger": "model-gateway", "event": "provider_notice", "detail": "elevated error rate on chat-small-1, mitigation in progress"}

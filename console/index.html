@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-call console</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161a21; --panel-2: #1c212a; --line: #29303b;
+    --text: #dde3ea; --dim: #8a94a3; --faint: #5d6675;
+    --red: #f2555a; --amber: #f0a530; --green: #3dba84; --blue: #62a8f5;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --line: #dcdfe5;
+      --text: #1b1f26; --dim: #5b6472; --faint: #8b93a0;
+      --red: #c9282e; --amber: #a86a00; --green: #17804f; --blue: #1c63c4;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
+  button, select, input { font: inherit; color: inherit; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: .01em; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .pill.live { color: var(--red); border-color: var(--red); }
+  .pill.busy { color: var(--amber); border-color: var(--amber); }
+  header nav { margin-left: auto; display: flex; gap: 16px; font-size: 13px; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 440px) 1fr; }
+  .side { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; border-right: 1px solid var(--line); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 10px; }
+  .muted { color: var(--dim); }
+  [hidden] { display: none !important; }
+
+  .page { border-left: 3px solid var(--red); }
+  .page .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+  .badge { font: 600 11px var(--sans); padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; }
+  .badge.sev { color: var(--red); }
+  .page h3 { margin: 0 0 10px; font-size: 16px; line-height: 1.3; }
+  #alert-head { font: 12px/1.5 var(--mono); margin-bottom: 8px; overflow-wrap: break-word; }
+  .page p { margin: 0; white-space: pre-wrap; }
+
+  .timer { display: flex; align-items: baseline; gap: 12px; }
+  .timer .clock { font: 600 38px/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .timer.warn .clock { color: var(--amber); }
+  .timer.over .clock { color: var(--red); }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; cursor: pointer; text-align: center; }
+  .btn:hover:not(:disabled) { border-color: var(--dim); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { grid-column: 1 / -1; background: var(--green); border-color: var(--green); color: #fff; font-weight: 650; padding: 11px; font-size: 15px; }
+  .btn.quiet { background: none; color: var(--dim); }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .steps li { display: flex; gap: 8px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.running { background: var(--amber); animation: pulse 1s infinite; }
+  .dot.done { background: var(--green); }
+  .dot.failed { background: var(--red); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .error { color: var(--red); white-space: pre-wrap; font-size: 13px; }
+
+  .score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .score b { font: 650 30px/1 var(--mono); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { padding: 5px 6px; text-align: left; border-top: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; border-top: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.id { white-space: nowrap; font-family: var(--mono); font-size: 12.5px; }
+  .verdict { font: 650 11px var(--mono); padding: 2px 6px; border-radius: 4px; }
+  .verdict.pass { background: var(--green); color: #fff; }
+  .verdict.fail { background: var(--red); color: #fff; }
+  .verdict.skip { border: 1px solid var(--line); color: var(--dim); }
+  .facts { margin: 10px 0 0; font-size: 13px; color: var(--dim); display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+  .facts span:nth-child(even) { color: var(--text); }
+  .hint { border-top: 1px solid var(--line); padding: 8px 0 2px; white-space: pre-wrap; font-size: 13px; }
+  .hint:first-of-type { border-top: none; padding-top: 0; }
+  .hint b { display: block; font-size: 12px; color: var(--amber); margin-bottom: 2px; }
+
+  .logs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .toolbar { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .toolbar select, .toolbar input[type=text] { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
+  .toolbar input[type=text] { flex: 1; min-width: 80px; }
+  .toolbar label { display: flex; gap: 5px; align-items: center; color: var(--dim); white-space: nowrap; }
+  #log { flex: 1; overflow-y: auto; padding: 8px 14px 16px; font: 12px/1.55 var(--mono); }
+  #log-empty { padding: 4px 14px 14px; font-size: 13px; }
+  .ln { white-space: pre-wrap; word-break: break-word; padding-left: 22ch; text-indent: -22ch; }
+  .ln .t { color: var(--faint); }
+  .ln .lvl { font-weight: 600; }
+  .ln.WARNING .lvl { color: var(--amber); } .ln.ERROR .lvl, .ln.CRITICAL .lvl { color: var(--red); }
+  .ln.INFO .lvl { color: var(--dim); }
+  .ln .lg { color: var(--blue); } .ln .ev { color: var(--text); font-weight: 600; }
+  .ln .kv { color: var(--dim); } .ln .kv b { color: var(--text); font-weight: 400; }
+  .ln details { display: inline; } .ln summary { display: inline; cursor: pointer; color: var(--red); }
+  .ln details pre { margin: 4px 0 6px; text-indent: 0; color: var(--dim); white-space: pre-wrap; }
+  .ln.raw { color: var(--dim); }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; max-width: min(900px, 92vw); max-height: 88vh; padding: 0; }
+  dialog::backdrop { background: rgba(0, 0, 0, .55); }
+  dialog .head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+  dialog .body { padding: 14px 16px; overflow: auto; }
+  dialog pre { font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 0 0 16px; }
+  #toast { position: fixed; bottom: 18px; left: 18px; background: var(--red); color: #fff; padding: 9px 14px; border-radius: 6px; max-width: 420px; font-size: 13px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; grid-template-rows: auto 60vh; } .side { border-right: none; } header nav { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>On-call console</h1>
+  <span id="status" class="pill">connecting</span>
+  <nav id="links"></nav>
+</header>
+
+<main>
+  <section class="side">
+    <div id="idle" hidden>
+      <div class="card">
+        <h2>Incidents</h2>
+        <table id="scenarios"></table>
+        <p class="muted" style="margin: 12px 0 0; font-size: 13px">
+          <label><input type="checkbox" id="use-timer" checked> Timebox the incident</label>
+        </p>
+      </div>
+    </div>
+
+    <div id="incident" hidden style="display: flex; flex-direction: column; gap: 14px">
+      <div class="card page">
+        <div class="meta"><span class="badge sev" id="sev"></span><span id="inc-id"></span><span>paged <span id="paged-at"></span></span></div>
+        <h3 id="title"></h3>
+        <div id="alert-head" class="muted"></div>
+        <p id="alert"></p>
+      </div>
+
+      <div class="card">
+        <div class="timer" id="timer"><span class="clock" id="clock">--:--</span><span class="muted" id="clock-label"></span></div>
+      </div>
+
+      <div class="card">
+        <div class="actions">
+          <button class="btn primary" id="ship">Ship workspace/</button>
+          <button class="btn" id="hint">Hint</button>
+          <button class="btn" id="traffic" title="Replay the standard background traffic for 10 seconds">Send traffic</button>
+          <button class="btn quiet" id="solve">Show solution</button>
+          <button class="btn quiet" id="reset">End incident</button>
+        </div>
+        <p class="muted" style="margin: 10px 0 0; font-size: 12.5px">Edit code in <code>workspace/</code>. To try a change without shipping: <code>docker compose restart app</code>.</p>
+      </div>
+    </div>
+
+    <div class="card" id="job" hidden>
+      <h2 id="job-title"></h2>
+      <ul class="steps" id="job-steps"></ul>
+      <p class="error" id="job-error" hidden></p>
+    </div>
+
+    <div class="card" id="result" hidden>
+      <h2>Last ship</h2>
+      <div class="score"><b id="score"></b><span class="muted" id="score-max"></span></div>
+      <table id="tiers"></table>
+      <div class="facts" id="facts"></div>
+      <p style="margin: 10px 0 0; font-size: 12.5px"><a href="#" id="details">Show check output</a> <span class="muted">(may spoil the root cause)</span></p>
+    </div>
+
+    <div class="card" id="traffic-result" hidden>
+      <h2>Traffic</h2>
+      <table id="traffic-table"></table>
+    </div>
+
+    <div class="card" id="hints" hidden>
+      <h2>Hints</h2>
+      <div id="hint-list"></div>
+    </div>
+  </section>
+
+  <section class="logs">
+    <div class="toolbar">
+      <select id="service" aria-label="Log source"><option value="app">app logs</option><option value="postgres">postgres logs</option></select>
+      <select id="level" aria-label="Level"><option value="all">all levels</option><option value="warn">warnings and errors</option></select>
+      <input type="text" id="filter" placeholder="filter, for example: retrieval, llm_retry, a trace id">
+      <label><input type="checkbox" id="follow" checked> follow</label>
+      <button class="btn small" id="clear">Clear</button>
+    </div>
+    <div id="log" aria-live="off"></div>
+    <div id="log-empty" class="muted" hidden>No log lines match. The tail shows the last 200 lines and then follows the service.</div>
+  </section>
+</main>
+
+<dialog id="dialog">
+  <div class="head"><b id="dialog-title"></b><button class="btn small" id="dialog-close">Close</button></div>
+  <div class="body" id="dialog-body"></div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const JAEGER_TRACE = "http://localhost:16686/trace/";
+const MAX_LINES = 3000;
+let state = null, clockSkew = 0, lastKeys = {};
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "class") node.className = value; else if (key === "text") node.textContent = value; else node.setAttribute(key, value);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+/* Source texts are hard-wrapped at 80 columns; join the lines of each paragraph so the browser wraps them. */
+const reflow = (text) => text.split(/\n\s*\n/).map((paragraph) => paragraph.replace(/\s*\n\s*/g, " ")).join("\n\n");
+const clock = (seconds) => { const s = Math.max(0, Math.floor(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+function toast(message) {
+  $("toast").textContent = message; $("toast").hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { $("toast").hidden = true; }, 6000);
+}
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Lab-Console": "1" }, body: JSON.stringify(body || {}) });
+  if (!response.ok) { const text = await response.text(); let detail = text; try { detail = JSON.parse(text).detail || text; } catch {} throw new Error(detail); }
+  return response.json();
+}
+const act = (fn) => async (event) => { event.preventDefault(); try { await fn(); await poll(); } catch (error) { toast(error.message); } };
+
+/* Re-render a section only when its data changed, so focus and scroll are not disturbed. */
+function changed(name, data) { const key = JSON.stringify(data); if (lastKeys[name] === key) return false; lastKeys[name] = key; return true; }
+
+function renderLinks(links) {
+  if (!changed("links", links)) return;
+  $("links").replaceChildren(...Object.entries(links).map(([name, url]) => el("a", { href: url, target: "_blank", rel: "noopener", text: name })));
+}
+
+function renderScenarios(scenarios, busy) {
+  if (!changed("scenarios", [scenarios, busy])) return;
+  const head = el("tr", {}, el("th", { text: "ID" }), el("th", { text: "Alert" }), el("th", { class: "num", text: "Best" }), el("th", {}));
+  const rows = scenarios.map((s) => {
+    const start = el("button", { class: "btn small", text: "Start" });
+    start.disabled = busy;
+    start.addEventListener("click", act(() => post("/api/start", { id: s.id, timer: $("use-timer").checked })));
+    const best = s.best_score === null ? "-" : `${s.best_score}/${s.max_score}`;
+    return el("tr", {}, el("td", { class: "id", text: s.id }), el("td", { text: s.title }), el("td", { class: "num", text: best, title: `${s.attempts} attempt(s)` }), el("td", { class: "num" }, start));
+  });
+  $("scenarios").replaceChildren(head, ...rows);
+}
+
+function renderIncident(active) {
+  if (!changed("incident", [active.id, active.started_at])) return;
+  $("sev").textContent = active.severity; $("inc-id").textContent = active.id;
+  $("title").textContent = active.title;
+  const [headline, ...rest] = active.alert.split("\n");  // "[FIRING] AlertName service=... env=..."
+  $("alert-head").textContent = headline.trim().split(/\s{2,}/).join("  ·  "); $("alert").textContent = reflow(rest.join("\n"));
+  $("paged-at").textContent = new Date(active.started_at * 1000).toLocaleTimeString();
+}
+
+function renderJob(job) {
+  const show = !!job && job.status !== "done";  // finished jobs show their outcome elsewhere; failures stay visible
+  $("job").hidden = !show;
+  if (!show || !changed("job", job)) return;
+  const names = { start: "Starting incident", ship: "Shipping", traffic: "Sending traffic", reset: "Ending incident" };
+  $("job-title").textContent = names[job.kind] || job.kind;
+  const steps = job.steps.length ? job.steps : [{ message: job.kind === "traffic" ? "Replaying background traffic" : "Working", status: job.status === "failed" ? "failed" : "running" }];
+  $("job-steps").replaceChildren(...steps.map((s) => el("li", {}, el("span", { class: `dot ${s.status}` }), el("span", { text: s.message }))));
+  $("job-error").hidden = !job.error; $("job-error").textContent = job.error || "";
+}
+
+function renderResult(active) {
+  const attempt = active && active.last_attempt;
+  $("result").hidden = !attempt;
+  if (!attempt || !changed("result", attempt)) return;
+  $("score").textContent = attempt.score; $("score-max").textContent = `/ ${active.max_score}`;
+  const verdicts = { true: ["PASS", "pass"], false: ["FAIL", "fail"], null: ["not run", "skip"] };
+  $("tiers").replaceChildren(...attempt.tiers.map((tier) => {
+    const [label, cls] = verdicts[String(tier.passed)];
+    return el("tr", {}, el("td", {}, el("span", { class: `verdict ${cls}`, text: label })), el("td", { text: tier.name }), el("td", { class: "num muted", text: `${tier.weight} pts` }));
+  }));
+  const facts = [
+    ["Time", clock(attempt.elapsed_s) + (attempt.over_time ? " (over the timebox)" : "")],
+    ["Diff", `${attempt.diff.files} files, +${attempt.diff.added} -${attempt.diff.removed}`],
+    ["Hints used", String(attempt.hints_used) + (attempt.solution_viewed ? ", solution viewed" : "")],
+    ["Attempt", `${attempt.attempt} (${active.attempts_this_session} this incident)`],
+  ];
+  if (attempt.service_healthy === false) facts.push(["Note", "the service did not become healthy after deploying workspace/"]);
+  $("facts").replaceChildren(...facts.flatMap(([k, v]) => [el("span", { text: k }), el("span", { text: v })]));
+}
+
+function renderTraffic(job) {
+  const rows = job && job.kind === "traffic" && job.status === "done" && job.result ? job.result.rows : null;
+  if (rows === null) { if (job && job.kind !== "traffic") $("traffic-result").hidden = true; return; }
+  $("traffic-result").hidden = false;
+  if (!changed("traffic", rows)) return;
+  const head = el("tr", {}, ...["Route", "Requests", "OK", "p50", "p95", "max"].map((h, i) => el("th", { class: i ? "num" : "", text: h })));
+  const seconds = (v) => `${v.toFixed(3)}s`;
+  $("traffic-table").replaceChildren(head, ...rows.map((r) => el("tr", {}, el("td", { text: r.route }),
+    ...[r.requests, r.ok, seconds(r.p50_s), seconds(r.p95_s), seconds(r.max_s)].map((v) => el("td", { class: "num", text: String(v) })))));
+}
+
+function renderHints(active) {
+  $("hints").hidden = !active || active.hints.length === 0;
+  if (!active || !changed("hints", active.hints)) return;
+  $("hint-list").replaceChildren(...active.hints.map((text, i) => el("div", { class: "hint" }, el("b", { text: `Hint ${i + 1} of ${active.hints_total}` }), reflow(text))));
+}
+
+function render() {
+  const { active, job, scenarios, links } = state;
+  const busy = !!job && job.status === "running";
+  const pill = $("status");
+  pill.className = "pill" + (busy ? " busy" : active ? " live" : "");
+  pill.textContent = busy ? "working" : active ? `${active.id} active` : "no incident";
+  renderLinks(links);
+  $("idle").hidden = !!active; $("incident").hidden = !active;
+  if (active) renderIncident(active); else renderScenarios(scenarios, busy);
+  renderJob(job); renderResult(active); renderTraffic(job); renderHints(active);
+  if (!active) { $("result").hidden = true; }
+  for (const id of ["ship", "hint", "traffic", "solve", "reset"]) $(id).disabled = busy;
+  if (active) {
+    $("hint").textContent = `Hint (${active.hints.length}/${active.hints_total})`;
+    $("hint").disabled = busy || active.hints.length >= active.hints_total;
+  }
+  tick();
+}
+
+function tick() {
+  if (!state || !state.active) { document.title = "On-call console"; return; }
+  const { started_at, deadline } = state.active, now = Date.now() / 1000 + clockSkew;
+  const timer = $("timer");
+  if (deadline === null) {
+    timer.className = "timer"; $("clock").textContent = clock(now - started_at); $("clock-label").textContent = "elapsed, no timebox";
+  } else {
+    const remaining = deadline - now;
+    timer.className = "timer" + (remaining <= 0 ? " over" : remaining <= 120 ? " warn" : "");
+    $("clock").textContent = remaining >= 0 ? clock(remaining) : "+" + clock(-remaining);
+    $("clock-label").textContent = remaining >= 0 ? "remaining" : "over the timebox";
+  }
+  document.title = `${$("clock").textContent} · ${state.active.id}`;
+}
+
+async function poll() {
+  try {
+    const response = await fetch("/api/state");
+    state = await response.json(); clockSkew = state.now - Date.now() / 1000; render();
+  } catch { $("status").className = "pill"; $("status").textContent = "console offline"; }
+}
+
+/* ---- actions ---- */
+$("ship").addEventListener("click", act(() => post("/api/ship")));
+$("traffic").addEventListener("click", act(() => post("/api/load", { seconds: 10 })));
+$("hint").addEventListener("click", act(() => post("/api/hint")));
+$("reset").addEventListener("click", act(async () => { if (confirm("End this incident and restore the healthy baseline? workspace/ is emptied.")) await post("/api/reset"); }));
+$("solve").addEventListener("click", act(async () => {
+  if (!confirm("Show the reference fix and postmortem? This is recorded in the report.")) return;
+  const solution = await post("/api/solve");
+  showDialog(`Reference fix for ${solution.id}`, [solution.patch, solution.postmortem]);
+}));
+$("details").addEventListener("click", act(async () => { showDialog("Check output", [await (await fetch("/api/ship/details")).text()]); }));
+function showDialog(title, blocks) {
+  $("dialog-title").textContent = title;
+  $("dialog-body").replaceChildren(...blocks.map((text) => el("pre", { text })));
+  $("dialog").showModal();
+}
+$("dialog-close").addEventListener("click", () => $("dialog").close());
+
+/* ---- log tail ---- */
+const HIDDEN_FIELDS = new Set(["ts", "level", "logger", "event", "request_id", "trace_id", "exception"]);
+let source = null;
+
+function logLine(text) {
+  let entry = null;
+  if (text.startsWith("{")) { try { entry = JSON.parse(text); } catch {} }
+  if (!entry || typeof entry !== "object" || !entry.event) return el("div", { class: "ln raw", "data-level": /ERROR|FATAL|WARNING/.test(text) ? "warn" : "info", text });
+  const level = entry.level || "INFO";
+  const line = el("div", { class: `ln ${level}`, "data-level": level === "INFO" || level === "DEBUG" ? "info" : "warn" });
+  line.append(el("span", { class: "t", text: (entry.ts || "").slice(11, 23) + " " }), el("span", { class: "lvl", text: level.padEnd(8) }),
+    el("span", { class: "lg", text: (entry.logger || "") + " " }), el("span", { class: "ev", text: String(entry.event).trim() + " " }));
+  if (entry.trace_id) line.append(el("a", { href: JAEGER_TRACE + entry.trace_id, target: "_blank", rel: "noopener", title: "Open this trace in Jaeger", text: "trace" }), " ");
+  for (const [key, value] of Object.entries(entry)) {
+    if (HIDDEN_FIELDS.has(key)) continue;
+    line.append(el("span", { class: "kv" }, `${key}=`, el("b", { text: typeof value === "object" ? JSON.stringify(value) : String(value) }), " "));
+  }
+  if (entry.exception) {
+    const lines = String(entry.exception).trim().split("\n");
+    line.append(" ", el("details", {}, el("summary", { text: lines[lines.length - 1] }), el("pre", { text: entry.exception })));
+  }
+  return line;
+}
+function visible(node) {
+  const needle = $("filter").value.trim().toLowerCase();
+  return ($("level").value === "all" || node.dataset.level === "warn") && (!needle || node.textContent.toLowerCase().includes(needle));
+}
+function updateEmpty() { $("log-empty").hidden = [...$("log").children].some((node) => !node.hidden); }
+function applyFilters() { for (const node of $("log").children) node.hidden = !visible(node); updateEmpty(); scrollToEnd(); }
+function scrollToEnd() { if ($("follow").checked) $("log").scrollTop = $("log").scrollHeight; }
+function connectLogs() {
+  if (source) source.close();
+  $("log").replaceChildren();
+  source = new EventSource(`/api/logs/stream?service=${$("service").value}`);
+  source.onmessage = (event) => {
+    const node = logLine(JSON.parse(event.data));
+    node.hidden = !visible(node);
+    const log = $("log");
+    log.append(node);
+    while (log.children.length > MAX_LINES) log.firstChild.remove();
+    if (!node.hidden) $("log-empty").hidden = true;
+    scrollToEnd();
+  };
+}
+$("service").addEventListener("change", connectLogs);
+$("level").addEventListener("change", applyFilters);
+$("filter").addEventListener("input", applyFilters);
+$("follow").addEventListener("change", scrollToEnd);
+$("clear").addEventListener("click", () => { $("log").replaceChildren(); updateEmpty(); });
+$("log").addEventListener("wheel", (event) => { if (event.deltaY < 0) $("follow").checked = false; });
+
+poll(); setInterval(poll, 1000); setInterval(tick, 250); connectLogs();
+</script>
+</body>
+</html>

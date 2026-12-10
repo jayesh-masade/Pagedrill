@@ -1,0 +1,28 @@
+title: Internal document cited in the partner portal
+severity: SEV1
+timebox_minutes: 8
+alert: |
+  [FIRING] SecurityReport   service=assist-api   env=production
+  A partner reported that the assistant in the partner portal answered a question
+  about incident handling with text from an internal runbook and cited the source
+  "sre-16 Status page updates". Partner users must only ever see documents from the
+  `partner` knowledge base. Support could reproduce it with the same question a few
+  minutes later. No errors, normal latency.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Symptom gone
+    weight: 50
+    check: checks/test_tier1.py
+  - id: tier2
+    name: Root cause fixed
+    weight: 30
+    check: checks/test_tier2.py
+  - id: tier3
+    name: Guard in place
+    weight: 20
+    check: checks/test_tier3.py

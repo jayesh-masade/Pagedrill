@@ -1,0 +1,2 @@
+{"offset_s": -4000, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -15, "level": "ERROR", "logger": "security.reports", "event": "report_received", "source": "partner portal", "tenant_id": "partner", "question": "When is the first status page update posted during an incident?", "cited_source": "sre-16"}

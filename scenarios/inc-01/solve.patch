@@ -1,0 +1,94 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -36,8 +36,7 @@
+     default_top_k: int = 5
+     rerank_lexical_weight: float = 0.3
+ 
+-    # Ingestion
+-    ingest_embedding_model: str = "embed-english-small-v2"
++    # Ingestion (documents are embedded with `embedding_model`, the same model queries use)
+     ingest_chunk_max_words: int = 120
+     ingest_batch_size: int = 32
+ 
+diff -ruN a/assist/db.py b/assist/db.py
+--- a/assist/db.py
++++ b/assist/db.py
+@@ -43,6 +43,21 @@
+         await conn.close()
+ 
+ 
++async def check_index_embedding_model(pool: asyncpg.Pool, settings: Settings) -> None:
++    """Refuse to serve an index whose vectors were produced by a different embedding model.
++
++    Vectors from different models have the same shape but are not comparable, so
++    a mismatch does not raise anywhere: retrieval just returns unrelated passages.
++    """
++    rows = await pool.fetch("SELECT DISTINCT embedding_model FROM chunks WHERE embedding_model IS NOT NULL")
++    foreign = sorted(row["embedding_model"] for row in rows if row["embedding_model"] != settings.embedding_model)
++    if foreign:
++        raise RuntimeError(
++            f"the index holds vectors from {foreign} but queries are embedded with "
++            f"{settings.embedding_model!r}; re-ingest the corpus or change ASSIST_EMBEDDING_MODEL"
++        )
++
++
+ async def create_pool(settings: Settings) -> asyncpg.Pool:
+     return await asyncpg.create_pool(
+         settings.database_url,
+diff -ruN a/assist/ingest.py b/assist/ingest.py
+--- a/assist/ingest.py
++++ b/assist/ingest.py
+@@ -31,12 +31,12 @@
+ 
+     embeddings: list[list[float]] = []
+     with tracer.start_as_current_span("embed") as span:
+-        span.set_attribute("embedding.model", settings.ingest_embedding_model)
++        span.set_attribute("embedding.model", settings.embedding_model)
+         span.set_attribute("embedding.input_count", len(rows))
+         for start in range(0, len(rows), settings.ingest_batch_size):
+             batch = rows[start : start + settings.ingest_batch_size]
+             texts = [content for _, _, _, content in batch]
+-            embeddings.extend(await llm.embed(texts, model=settings.ingest_embedding_model))
++            embeddings.extend(await llm.embed(texts, model=settings.embedding_model))
+ 
+     async with pool.acquire() as conn, conn.transaction():
+         await conn.executemany(
+@@ -49,8 +49,9 @@
+         )
+         await conn.execute("DELETE FROM chunks WHERE doc_id = ANY($1::text[])", [d.id for d in documents])
+         await conn.executemany(
+-            "INSERT INTO chunks (doc_id, tenant_id, chunk_index, content, embedding) VALUES ($1, $2, $3, $4, $5)",
+-            [(*row, embedding) for row, embedding in zip(rows, embeddings, strict=True)],
++            "INSERT INTO chunks (doc_id, tenant_id, chunk_index, content, embedding, embedding_model)"
++            " VALUES ($1, $2, $3, $4, $5, $6)",
++            [(*row, embedding, settings.embedding_model) for row, embedding in zip(rows, embeddings, strict=True)],
+         )
+ 
+     tenants = sorted({d.tenant_id for d in documents})
+@@ -62,7 +63,7 @@
+             "documents": len(documents),
+             "chunks": len(rows),
+             "tenants": tenants,
+-            "embedding_model": settings.ingest_embedding_model,
++            "embedding_model": settings.embedding_model,
+         },
+     )
+     return len(rows)
+diff -ruN a/assist/main.py b/assist/main.py
+--- a/assist/main.py
++++ b/assist/main.py
+@@ -23,6 +23,7 @@
+     settings = get_settings()
+     await db.migrate(settings)
+     pool = await db.create_pool(settings)
++    await db.check_index_embedding_model(pool, settings)
+     cache = Cache(settings)
+     llm = LLMClient(settings)
+     app.state.services = Services(settings=settings, pool=pool, cache=cache, llm=llm)
+diff -ruN a/migrations/003_chunk_embedding_model.sql b/migrations/003_chunk_embedding_model.sql
+--- a/migrations/003_chunk_embedding_model.sql
++++ b/migrations/003_chunk_embedding_model.sql
+@@ -0,0 +1,2 @@
++-- Record which model produced each vector so a model mismatch can be detected.
++ALTER TABLE chunks ADD COLUMN embedding_model text;

@@ -1,0 +1,29 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -46,7 +46,7 @@
+     history_turns: int = 4
+ 
+     # Caching
+-    answer_cache_ttl_s: int = 300
++    answer_cache_ttl_s: int = 21600
+     embedding_cache_ttl_s: int = 3600
+ 
+ 
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -109,7 +109,6 @@
+     if request.use_cache and not request.session_id:
+         cache_key = make_key(
+             request.tenant_id,
+-            await services.cache.corpus_version(request.tenant_id),
+             normalize_question(request.question),
+             request.top_k or settings.default_top_k,
+             settings.chat_model,

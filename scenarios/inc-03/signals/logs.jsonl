@@ -1,0 +1,2 @@
+{"offset_s": -900, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -30, "level": "INFO", "logger": "jobs.archive_import", "event": "import_finished", "table": "messages", "rows": 1000000}
