@@ -28,7 +28,7 @@ from lab.workspace import PatchError
 INDEX_HTML = Path(__file__).with_name("index.html")
 LOG_TAIL_LINES = 200
 
-app = FastAPI(title="On-call console", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Pagedrill console", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 # --- background jobs ---------------------------------------------------------

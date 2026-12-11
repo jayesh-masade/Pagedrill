@@ -1,7 +1,7 @@
 [project]
-name = "oncall-lab"
+name = "pagedrill"
 version = "0.1.0"
-description = "Local on-call console lab for practising production AI-backend debugging"
+description = "Pagedrill: on-call fire drills for AI backends (a local incident simulator for RAG and LLM services)"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

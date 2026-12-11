@@ -151,7 +151,7 @@ def cmd_errors(args) -> None:
 def cmd_console(args) -> None:
     import uvicorn
 
-    print(f"On-call console: http://localhost:{args.port}   (Ctrl-C to stop)")
+    print(f"Pagedrill console: http://localhost:{args.port}   (Ctrl-C to stop)")
     uvicorn.run("console.server:app", host="127.0.0.1", port=args.port, log_level="warning")
 
 
@@ -206,7 +206,7 @@ def cmd_lock(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="lab", description="On-call console lab.")
+    parser = argparse.ArgumentParser(prog="lab", description="Pagedrill: on-call fire drills for AI backends.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("list", help="scenarios, alert titles and your best scores").set_defaults(run=cmd_list)

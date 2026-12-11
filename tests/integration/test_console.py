@@ -67,7 +67,7 @@ def _log_lines(client: httpx.Client, limit: int = 400) -> list[dict]:
 
 
 def test_incident_from_page_to_ship_in_the_console(console):
-    assert "On-call console" in console.get("/").text
+    assert "Pagedrill" in console.get("/").text
     assert console.get("/api/state").json()["active"] is None
 
     # Start: the page, the countdown and progress steps

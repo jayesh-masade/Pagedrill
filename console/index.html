@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>On-call console</title>
+<title>Pagedrill</title>
 <style>
   :root {
     --bg: #0e1116; --panel: #161a21; --panel-2: #1c212a; --line: #29303b;
@@ -119,7 +119,7 @@
 </head>
 <body>
 <header>
-  <h1>On-call console</h1>
+  <h1>Pagedrill</h1>
   <span id="status" class="pill">connecting</span>
   <nav id="links"></nav>
 </header>
@@ -340,7 +340,7 @@ function render() {
 }
 
 function tick() {
-  if (!state || !state.active) { document.title = "On-call console"; return; }
+  if (!state || !state.active) { document.title = "Pagedrill"; return; }
   const { started_at, deadline } = state.active, now = Date.now() / 1000 + clockSkew;
   const timer = $("timer");
   if (deadline === null) {

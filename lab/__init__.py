@@ -1,1 +1,1 @@
-"""On-call lab: scenario engine and CLI."""
+"""Pagedrill: scenario engine and CLI."""

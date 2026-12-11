@@ -1,14 +1,38 @@
-# On-call console lab
+# Pagedrill
 
-A local lab for practising production AI-backend debugging. You get paged with an
+**Fire drills for AI backends.** Pagedrill pages you with a production incident in a RAG
+and LLM service, hands you Grafana, Jaeger and the logs, and grades the fix you ship.
+
+![Pagedrill trailer: an alert fires, you investigate with a dashboard, a trace and the logs, ship a fix, and the grader passes it](docs/trailer.gif)
+
+```sh
+git clone https://github.com/<your-username>/pagedrill && cd pagedrill
+make setup build up      # once: host tooling, images, the stack
+bin/lab start easy-01    # get paged
+```
+
+You need Docker Desktop (Compose v2), [uv](https://docs.astral.sh/uv/), `make` and `git`.
+
+> **`scenarios/` contains the answers.** Each incident's root cause, hints, reference fix
+> and grading checks live in that folder, in plain text. Nothing stops you from opening
+> it, so this runs on an honour system: please don't look inside `scenarios/<id>/` until
+> you have finished that incident. `lab hint` and `lab solve` are the supported ways to
+> get help, and they are recorded in your report.
+
+## What it is
+
+A local simulator for practising production AI-backend debugging. You get paged with an
 alert, read logs, traces and a changelog in a codebase you did not write, patch the
 code, and ship to an automated grader.
 
 Everything runs on a laptop with Docker Compose. No API keys, no GPU, and no network
 once the images are built.
 
-Sixteen incidents (`inc-01` to `inc-16`) are included, with a CLI and a web console to
-work them and a template for writing more.
+Twenty-six incidents are included: ten guided starters (`easy-01` to `easy-10`) and
+sixteen timed ones (`inc-01` to `inc-16`), covering embedding mismatches, vector-index
+pitfalls, retry storms, truncated structured output, caching, context overflow, prompt
+regressions, streaming behind a proxy, connection leaks and timeouts. A CLI and a web
+console drive them, and there is a template for writing your own.
 
 ## Setup
 
@@ -20,7 +44,7 @@ make build    # build images; the only step that needs the network
 make up       # start the stack and wait until every service is healthy
 make ingest   # load the 150-document corpus
 make eval     # golden-set eval; expect 40/40
-make test     # all tests, including `lab selftest` for every incident; about eighteen minutes
+make test     # all tests, including `lab selftest` for every incident; over twenty minutes
 make test-unit  # the quick subset that needs no containers
 ```
 
@@ -69,6 +93,8 @@ Do them in order, then move on to `inc-01`.
 There are two ways to drive the lab, and they share the same state, so you can mix them.
 
 **Web console.** `lab console`, then open http://localhost:8900.
+
+![The web console during an incident: alert, countdown, Ship button and a live log tail](docs/console.png)
 
 - Pick an incident and press Start. The page shows the alert and a countdown.
 - The right-hand side tails the service log live (or the Postgres log), with a level

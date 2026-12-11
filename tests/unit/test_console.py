@@ -43,7 +43,7 @@ def wait_for_job(client) -> dict:
 
 def test_page_is_served_and_self_contained(client):
     response = client.get("/")
-    assert response.status_code == 200 and "On-call console" in response.text
+    assert response.status_code == 200 and "Pagedrill" in response.text
     # Offline requirement: no scripts, styles or fonts from other hosts.
     assert "https://" not in response.text and "//cdn" not in response.text
 
