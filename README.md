@@ -6,7 +6,7 @@ and LLM service, hands you Grafana, Jaeger and the logs, and grades the fix you 
 ![Pagedrill trailer: an alert fires, you investigate with a dashboard, a trace and the logs, ship a fix, and the grader passes it](docs/trailer.gif)
 
 ```sh
-git clone https://github.com/<your-username>/pagedrill && cd pagedrill
+git clone https://github.com/jayesh-masade/Pagedrill.git && cd Pagedrill
 make setup build up      # once: host tooling, images, the stack
 bin/lab start easy-01    # get paged
 ```
