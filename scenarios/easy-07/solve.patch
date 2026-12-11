@@ -1,0 +1,12 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -25,7 +25,7 @@
+     chat_model: str = "chat-small-1"
+     embedding_model: str = "embed-english-small-v1"
+     embedding_dim: int = 384
+-    llm_timeout_s: float = 0.3
++    llm_timeout_s: float = 10.0
+     llm_max_connections: int = 20
+     llm_max_attempts: int = 4
+     llm_backoff_base_s: float = 0.25

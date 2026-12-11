@@ -1,0 +1,12 @@
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -91,7 +91,7 @@
+     settings = services.settings
+     chunks = await retrieve(
+         request.question,
+-        tenant_id=settings.default_tenant,
++        tenant_id=request.tenant_id or settings.default_tenant,
+         top_k=request.top_k or settings.default_top_k,
+         pool=services.pool,
+         llm=services.llm,

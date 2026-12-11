@@ -1,0 +1,33 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Questions time out while the model provider is slow
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistGatewayTimeouts   service=assist-api   env=production
+  POST /ask and POST /extract return HTTP 504 for every request, each after
+  2 to 3 seconds. The model provider's status page reports "degraded
+  performance": completions take about 0.4 s today instead of a few
+  milliseconds. A 0.4 s model call should be slow, not fatal.
+
+guide: |
+  Level 2: the steps name the tool and the question to answer, not every click.
+  1. Time one request and read the error it returns:
+       time curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How long is the free trial?", "use_cache": false}'
+  2. The provider needs 0.4 s. The request takes over 2 s and still fails. Open a
+     failed POST /ask trace in Jaeger and look under `llm.chat`: how many
+     `llm.attempt` bars are there, how long is each one, and what do their tags say?
+  3. On the dashboard, find the panel that counts attempts per model call and see
+     when it changed.
+  4. Work out which setting makes each attempt end when it does. Fix it under
+     workspace/assist/ and `lab ship`. The provider stays slow; that part is not yours.
+
+load:
+  before_s: 8
+  after_s: 14
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

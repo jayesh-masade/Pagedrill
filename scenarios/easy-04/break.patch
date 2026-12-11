@@ -1,0 +1,18 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -40,7 +40,7 @@
+     embed_batch_size: int = 32
+ 
+     # Generation
+-    ask_max_tokens: int = 256
++    ask_max_tokens: int = 8
+     extract_max_tokens: int = 512
+     context_token_budget: int = 1800
+     history_turns: int = 4

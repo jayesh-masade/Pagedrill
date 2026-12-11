@@ -1,0 +1,32 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Every question to the assistant fails
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistErrorRateHigh   service=assist-api   env=production
+  Every POST /ask request has returned HTTP 500 since release 1.5.0 went out
+  a few minutes ago. Customers see "Something went wrong" in the help widget.
+  GET /health is still green.
+
+guide: |
+  This one is about reading the service log.
+  1. See it fail yourself:
+       curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How long is the free trial?"}'
+  2. Open the dashboard (http://localhost:3000, time range "Last 15 minutes") and find
+     the panel "Error rate and upstream 429 rate". The 5xx line jumps up from 0%.
+  3. A 500 means the code crashed, and a crash leaves a traceback in the log.
+     Print the most recent one:
+       lab errors
+     Read it from the bottom up: the last line is the error, the lines just above
+     it name the file and line in assist/ where it happened.
+  4. Open that file under workspace/assist/ and fix it. Then run `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

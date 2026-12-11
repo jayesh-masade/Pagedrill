@@ -1,0 +1,2 @@
+{"offset_s": -420, "level": "INFO", "logger": "deploy", "event": "release_finished", "version": "1.5.0", "previous_version": "1.4.2", "healthy_instances": 3}
+{"offset_s": -90, "level": "WARNING", "logger": "provider.status", "event": "provider_status_changed", "status": "degraded_performance", "detail": "Elevated completion latency, about 400 ms"}

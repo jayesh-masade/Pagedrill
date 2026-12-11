@@ -1,0 +1,24 @@
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -19,7 +19,7 @@
+ 
+ 
+ class AskRequest(BaseModel):
+-    question: str = Field(min_length=1, max_length=50)
++    question: str = Field(min_length=1, max_length=2000)
+     tenant_id: str = "docs"
+     top_k: int | None = Field(None, ge=1, le=20)
+     session_id: str | None = None
+diff -ruN a/assist/routes/ask.py b/assist/routes/ask.py
+--- a/assist/routes/ask.py
++++ b/assist/routes/ask.py
+@@ -24,7 +24,7 @@
+ @router.get("/ask/stream")
+ async def ask_stream(
+     services: Annotated[Services, Depends(get_services)],
+-    question: Annotated[str, Query(min_length=1, max_length=50)],
++    question: Annotated[str, Query(min_length=1, max_length=2000)],
+     tenant_id: str = "docs",
+     top_k: Annotated[int | None, Query(ge=1, le=20)] = None,
+     session_id: str | None = None,

@@ -1,5 +1,6 @@
 """Command line interface: `lab <command>`."""
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -30,6 +31,11 @@ def _print_page(state: dict, scenario) -> None:
     for line in scenario.alert.splitlines():
         print(f"  {line}")
     print()
+    if scenario.guide:
+        print(_style("  START HERE", "1"))
+        for line in scenario.guide.splitlines():
+            print(f"  {line}")
+        print()
     print(f"  Dashboard   {stack.GRAFANA_URL}")
     print(f"  Traces      {stack.JAEGER_URL}/search?service=assist-api")
     print("  Logs        docker compose logs -f app --no-log-prefix")
@@ -120,6 +126,28 @@ def cmd_load(args) -> None:
               f"{row['p50_s']:>8.3f}s{row['p95_s']:>8.3f}s{row['max_s']:>8.3f}s")
 
 
+def cmd_errors(args) -> None:
+    """The service logs one JSON object per line; print the latest ERROR ones in readable form."""
+    entries = []
+    for line in stack.compose("logs", "app", "--no-log-prefix").stdout.splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and entry.get("level") in ("ERROR", "CRITICAL"):
+            entries.append(entry)
+    if not entries:
+        print("No ERROR lines in the service log.")
+    for entry in entries[-args.count:]:
+        exception = entry.pop("exception", None)
+        print(_style(f"{entry.pop('ts', '')}  {entry.pop('level')}  {entry.pop('event', '')}", "1;31"))
+        for key, value in entry.items():
+            print(f"  {key}: {value}")
+        if exception:
+            print("\n" + exception)
+        print()
+
+
 def cmd_console(args) -> None:
     import uvicorn
 
@@ -197,6 +225,10 @@ def main(argv: list[str] | None = None) -> int:
     load_parser = commands.add_parser("load", help="send the standard background traffic and print latency per route")
     load_parser.add_argument("seconds", nargs="?", type=float, default=10)
     load_parser.set_defaults(run=cmd_load)
+
+    errors = commands.add_parser("errors", help="print the latest ERROR lines of the service log, with tracebacks")
+    errors.add_argument("count", nargs="?", type=int, default=1)
+    errors.set_defaults(run=cmd_errors)
 
     console = commands.add_parser("console", help="web console: alert, countdown, log tail, Ship button")
     console.add_argument("--port", type=int, default=8900)

@@ -1,0 +1,31 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Every question fails with a 500 again
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistErrorRateHigh   service=assist-api   env=production
+  POST /ask and GET /ask/stream have returned HTTP 500 for every request since
+  release 1.5.0. POST /extract works. GET /health is green and reports the
+  database as "ok".
+
+guide: |
+  Level 2: the steps name the tool and the question to answer, not every click.
+  1. Get the error from the service log (`lab errors`). This time the last line is
+     not a Python mistake. It is something another system told the service.
+  2. That system keeps its own log. Read its side of the story:
+       docker compose logs postgres --since 5m | tail -20
+     (In the web console: switch the log selector from "app logs" to Postgres.)
+  3. In Jaeger, open a failed POST /ask trace: which step has the error mark? Then
+     open a healthy trace from before the release (one with 7 spans and no error
+     mark, about a minute older). How long did that same step take when it worked?
+  4. Find the setting that decides this under workspace/assist/, fix it, `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

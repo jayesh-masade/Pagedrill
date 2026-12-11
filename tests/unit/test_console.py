@@ -10,7 +10,7 @@ from lab import engine
 from lab.scenario import list_ids, load
 
 HEADERS = {"X-Lab-Console": "1"}
-SCENARIO_ID = list_ids()[0]
+SCENARIO_ID = "inc-01"  # a full three-tier incident
 
 
 @pytest.fixture
@@ -161,7 +161,16 @@ def test_last_attempt_only_shows_attempts_from_this_incident(client, session, mo
     engine._record_attempt(scenario, old, "")
     active = client.get("/api/state").json()
     assert active["active"]["last_attempt"] is None
-    assert active["scenarios"][0]["best_score"] == 100  # but it still counts as the best score
+    row = next(s for s in active["scenarios"] if s["id"] == SCENARIO_ID)
+    assert row["best_score"] == 100  # but it still counts as the best score
+
+
+def test_starter_incident_shows_its_guide(client):
+    engine.write_state({"scenario": "easy-01", "started_at": time.time(), "deadline": None,
+                        "hints_used": 0, "solution_viewed": False})
+    active = client.get("/api/state").json()["active"]
+    assert active["guide"] == load("easy-01").guide and "lab errors" in active["guide"]
+    assert [tier["weight"] for tier in active["tiers"]] == [100]
 
 
 def test_docker_timestamps_are_split_from_log_lines():

@@ -1,0 +1,12 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -40,7 +40,7 @@
+     embed_batch_size: int = 32
+ 
+     # Generation
+-    ask_max_tokens: int = 8
++    ask_max_tokens: int = 256
+     extract_max_tokens: int = 512
+     context_token_budget: int = 1800
+     history_turns: int = 4

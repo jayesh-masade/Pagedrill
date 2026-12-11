@@ -1,0 +1,34 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/retrieval.py b/assist/retrieval.py
+--- a/assist/retrieval.py
++++ b/assist/retrieval.py
+@@ -1,4 +1,5 @@
+ """Retrieval pipeline: embed the query, vector search in pgvector, rerank."""
++import asyncio
+ import logging
+ from dataclasses import dataclass, replace
+ 
+@@ -12,7 +13,10 @@
+ 
+ log = logging.getLogger("assist.retrieval")
+ 
++# Spread vector searches out so they do not compete with the nightly reindex.
++SEARCH_PACING_S = 1.5
+ 
++
+ @dataclass(frozen=True)
+ class Chunk:
+     doc_id: str
+@@ -43,6 +47,7 @@
+     with tracer.start_as_current_span("retrieve") as span:
+         span.set_attribute("retrieval.tenant_id", tenant_id)
+         span.set_attribute("retrieval.top_k", limit)
++        await asyncio.sleep(SEARCH_PACING_S)
+         rows = await pool.fetch(
+             """
+             SELECT c.doc_id, d.title, c.content, 1 - (c.embedding <=> $1) AS similarity

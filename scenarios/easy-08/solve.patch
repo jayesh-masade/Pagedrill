@@ -1,0 +1,12 @@
+diff -ruN a/assist/extract.py b/assist/extract.py
+--- a/assist/extract.py
++++ b/assist/extract.py
+@@ -21,7 +21,7 @@
+     product_area: str
+     error_codes: list[str]
+     requested_actions: list[str]
+-    severity: Literal["low", "medium", "high"]
++    severity: Literal["low", "medium", "high", "critical"]
+ 
+ 
+ class ExtractionError(LLMError):

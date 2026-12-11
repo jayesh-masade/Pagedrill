@@ -1,0 +1,34 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Answers stop in the middle of a sentence
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistAnswerQualityLow   service=assist-api   env=production
+  Answer accuracy on the golden question set fell from 100% to under 30% since
+  release 1.5.0. Customers report answers that break off mid-sentence, for
+  example "The Team plan costs 299 dollars per month". No errors, latency normal.
+
+guide: |
+  This one is about reading the details (tags) of a step in Jaeger.
+  1. Look at an answer yourself. Read `answer`, `finish_reason` and `usage`:
+       curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How much does the Team plan cost?", "use_cache": false}'
+  2. Open the dashboard (http://localhost:3000, "Last 15 minutes"). Look at two panels:
+     "Eval accuracy" (it drops) and "Tokens per chat completion" (the `completion`
+     line is how many tokens the model writes per call, on average; it steps down).
+     "Cache hit rate" moves too. That is a side effect: cut-off answers are not cached.
+  3. Open Jaeger (http://localhost:16686). Service: assist-api, Operation: POST /ask,
+     "Find Traces", open a recent trace, click the `llm.chat` bar and open "Tags".
+     Read `llm.max_tokens`, `llm.usage.completion_tokens` and `llm.finish_reason`.
+     A finish reason of `stop` means the model finished. `length` means it was cut off.
+  4. Find where that limit is set under workspace/assist/ and fix it. Then `lab ship`.
+     To try your fix first: `docker compose restart app`, then `make eval`.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

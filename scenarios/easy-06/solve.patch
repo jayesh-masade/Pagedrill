@@ -1,0 +1,12 @@
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -15,7 +15,7 @@
+     database_url: str = "postgresql://assist:assist@localhost:5432/assist"
+     db_pool_min: int = 2
+     db_pool_max: int = 10
+-    db_statement_timeout_ms: int = 10  # interactive queries must be fast
++    db_statement_timeout_ms: int = 250  # interactive queries must be fast
+     redis_url: str = "redis://localhost:6379/0"
+     redis_timeout_s: float = 0.25
+ 

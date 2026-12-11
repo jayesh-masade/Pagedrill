@@ -58,10 +58,13 @@ def _send(client: httpx.Client, method: str, path: str, kwargs: dict) -> Sample:
     return Sample(path, outcome, time.perf_counter() - started)
 
 
-def _probe_health(client: httpx.Client, stop: threading.Event, samples: list[Sample]) -> None:
-    while not stop.is_set():
-        samples.append(_send(client, "GET", "/health", {"timeout": 3}))
-        stop.wait(HEALTH_PROBE_INTERVAL_S)
+def _probe_health(stop: threading.Event, samples: list[Sample]) -> None:
+    # Own connection, like a real health checker: the server closes a connection after a
+    # request crashes, which must not be counted against /health.
+    with httpx.Client(base_url=APP_URL, timeout=3) as client:
+        while not stop.is_set():
+            samples.append(_send(client, "GET", "/health", {}))
+            stop.wait(HEALTH_PROBE_INTERVAL_S)
 
 
 def run_load(duration_s: float) -> list[Sample]:
@@ -74,7 +77,7 @@ def run_load(duration_s: float) -> list[Sample]:
     samples: list[Sample] = []
     stop = threading.Event()
     with httpx.Client(base_url=APP_URL, timeout=REQUEST_TIMEOUT_S) as client:
-        prober = threading.Thread(target=_probe_health, args=(client, stop, samples), daemon=True)
+        prober = threading.Thread(target=_probe_health, args=(stop, samples), daemon=True)
         prober.start()
         pool = ThreadPoolExecutor(16)
         started = time.monotonic()

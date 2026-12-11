@@ -1,0 +1,33 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Answers take seconds instead of milliseconds
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistLatencyHigh   service=assist-api   env=production
+  p95 latency of POST /ask rose from under 0.1 s to about 2 s since release
+  1.5.0. Nothing is failing: answers are correct, they just arrive slowly.
+
+guide: |
+  This one is about finding the slow step of a request in Jaeger.
+  1. Feel it yourself (`time` prints how long the request took):
+       time curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How long is the free trial?", "use_cache": false}'
+  2. Open the dashboard (http://localhost:3000, "Last 15 minutes"), panel
+     "Request latency (p50 / p95)". The /ask lines step up at the release.
+  3. Open Jaeger (http://localhost:16686). Service: assist-api, Operation: POST /ask,
+     then "Find Traces". Each dot is one request; higher dots took longer.
+     Click a slow one (over 1 s).
+  4. A trace is a stack of bars, one per step (embed, retrieve, rerank, llm.chat).
+     The length of a bar is the time that step took. Which bar is long?
+  5. Open the code for that step under workspace/assist/ and look at what it does
+     before it returns. Fix it, then run `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 12
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

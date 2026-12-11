@@ -1,0 +1,21 @@
+diff -ruN a/assist/rag.py b/assist/rag.py
+--- a/assist/rag.py
++++ b/assist/rag.py
+@@ -92,7 +92,7 @@
+     chunks = await retrieve(
+         request.question,
+         tenant_id=request.tenant_id,
+-        top_k=request.top_k or settings.default_top_k,
++        top_k=request.top_k or settings.retrieval_top_k,
+         pool=services.pool,
+         llm=services.llm,
+         cache=services.cache,
+@@ -111,7 +111,7 @@
+             request.tenant_id,
+             await services.cache.corpus_version(request.tenant_id),
+             normalize_question(request.question),
+-            request.top_k or settings.default_top_k,
++            request.top_k or settings.retrieval_top_k,
+             settings.chat_model,
+             settings.embedding_model,
+         )

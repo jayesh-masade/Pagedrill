@@ -8,7 +8,7 @@ import yaml
 
 from lab.paths import SCENARIOS
 
-ID_RE = re.compile(r"^inc-\d{2}$")
+ID_RE = re.compile(r"^(easy|inc)-\d{2}$")  # easy-NN: starter track, listed first
 
 
 class ScenarioError(Exception):
@@ -30,7 +30,8 @@ class Scenario:
     title: str
     severity: str
     alert: str
-    timebox_minutes: int
+    guide: str  # optional "where to look first" steps, shown with the alert (starter track)
+    timebox_minutes: int  # 0: never timed
     tiers: tuple[Tier, ...]
     load_before_s: float
     load_after_s: float
@@ -97,6 +98,7 @@ def load(scenario_id: str, root: Path = SCENARIOS) -> Scenario:
             title=config["title"].strip(),
             severity=config.get("severity", "SEV2"),
             alert=config["alert"].strip(),
+            guide=(config.get("guide") or "").strip(),
             timebox_minutes=int(config.get("timebox_minutes", 8)),
             tiers=tiers,
             load_before_s=float(load_config.get("before_s", 8)),

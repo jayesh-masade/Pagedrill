@@ -85,6 +85,9 @@
   .facts span:nth-child(even) { color: var(--text); }
   .hint { border-top: 1px solid var(--line); padding: 8px 0 2px; white-space: pre-wrap; font-size: 13px; }
   .hint:first-of-type { border-top: none; padding-top: 0; }
+  #guide { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; font-size: 13px; }
+  #guide b { font-size: 12px; color: var(--amber); }
+  #guide p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 0; }
   .hint b { display: block; font-size: 12px; color: var(--amber); margin-bottom: 2px; }
 
   .logs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -139,6 +142,7 @@
         <h3 id="title"></h3>
         <div id="alert-head" class="muted"></div>
         <p id="alert"></p>
+        <div id="guide" hidden><b>Start here</b><p id="guide-text"></p></div>
       </div>
 
       <div class="card">
@@ -217,6 +221,12 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 /* Source texts are hard-wrapped at 80 columns; join the lines of each paragraph so the browser wraps them. */
+// Guide steps: a line indented by three spaces continues the line above, unless that line is a command (five spaces).
+const reflowGuide = (text) => text.split("\n").reduce((lines, line) => {
+  const last = lines.length - 1;
+  if (/^ {3}\S/.test(line) && last >= 0 && !/^ {5}/.test(lines[last])) lines[last] += " " + line.trim(); else lines.push(line);
+  return lines;
+}, []).join("\n");
 const reflow = (text) => text.split(/\n\s*\n/).map((paragraph) => paragraph.replace(/\s*\n\s*/g, " ")).join("\n\n");
 const clock = (seconds) => { const s = Math.max(0, Math.floor(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
@@ -258,6 +268,7 @@ function renderIncident(active) {
   $("title").textContent = active.title;
   const [headline, ...rest] = active.alert.split("\n");  // "[FIRING] AlertName service=... env=..."
   $("alert-head").textContent = headline.trim().split(/\s{2,}/).join("  ·  "); $("alert").textContent = reflow(rest.join("\n"));
+  $("guide").hidden = !active.guide; $("guide-text").textContent = reflowGuide(active.guide);
   $("paged-at").textContent = new Date(active.started_at * 1000).toLocaleTimeString();
 }
 

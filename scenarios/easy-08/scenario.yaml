@@ -1,0 +1,33 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Some support tickets cannot be processed
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] TicketExtractionFailures   service=assist-api   env=production
+  About one in five POST /extract requests has returned HTTP 502 since release
+  1.5.0. Support says the tickets that get stuck are the urgent ones. The
+  overall error rate of the service is only a few percent, and POST /ask is
+  unaffected.
+
+guide: |
+  Level 2: the steps name the tool and the question to answer, not every click.
+  1. The dashboard's error rate is for all routes together, so one route failing
+     often can look small. Ask Prometheus (http://localhost:9090) per route:
+       sum by (route, status) (rate(assist_requests_total[1m]))
+  2. Find out which tickets fail. `make eval` scores every sample ticket in
+     data/tickets.jsonl and lists the ones that go wrong. What do they share?
+  3. The service logs why it rejects a ticket. Look at the last few:
+       docker compose logs app --no-log-prefix | grep extract_invalid | tail -3
+     Read the `error` field slowly; it names a field and the values it accepts.
+  4. Find where those accepted values are defined under workspace/assist/, fix it,
+     then `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 14
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

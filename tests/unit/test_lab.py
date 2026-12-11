@@ -21,7 +21,7 @@ TELLTALE = re.compile(r"\b(bug|broken|inject\w*|scenario|lab|fixme|todo|hack|inc
 
 def test_there_is_at_least_one_scenario_and_ids_are_neutral():
     assert SCENARIO_IDS
-    assert all(re.fullmatch(r"inc-\d{2}", scenario_id) for scenario_id in SCENARIO_IDS)
+    assert all(re.fullmatch(r"(easy|inc)-\d{2}", scenario_id) for scenario_id in SCENARIO_IDS)
     assert "_template" not in SCENARIO_IDS and "_shared" not in SCENARIO_IDS
 
 
@@ -29,10 +29,11 @@ def test_there_is_at_least_one_scenario_and_ids_are_neutral():
 def test_scenario_is_complete(scenario_id):
     scenario = load(scenario_id)
     assert scenario.max_score == 100
-    assert [tier.id for tier in scenario.tiers] == ["tier1", "tier2", "tier3"]
+    starter = scenario_id.startswith("easy-")  # starter track: one tier, untimed, with a guide
+    assert [tier.id for tier in scenario.tiers] == (["tier1"] if starter else ["tier1", "tier2", "tier3"])
     assert len(scenario.hints) == 3
     assert scenario.postmortem.strip()
-    assert scenario.timebox_minutes > 0
+    assert (scenario.timebox_minutes == 0 and scenario.guide) if starter else scenario.timebox_minutes > 0
     assert all("offset_s" in entry and "event" in entry for entry in scenario.seeded_logs)
 
 
@@ -109,6 +110,20 @@ def test_template_has_every_file_a_scenario_needs():
     for name in ("scenario.yaml", "break.sh", "hints.md", "postmortem.md", "signals/changelog.md",
                  "signals/logs.jsonl", "checks/test_tier1.py", "checks/test_tier2.py", "checks/test_tier3.py"):
         assert (template / name).exists(), name
+
+
+def test_errors_command_prints_the_latest_error_with_its_traceback(monkeypatch, capsys):
+    lines = [
+        json.dumps({"ts": "t1", "level": "ERROR", "event": "old"}),
+        json.dumps({"ts": "t2", "level": "INFO", "event": "request"}),
+        "not json",
+        json.dumps({"ts": "t3", "level": "ERROR", "event": "boom", "route": "/ask", "exception": "Traceback\nValueError: x"}),
+    ]
+    monkeypatch.setattr(cli.stack, "compose", lambda *args: subprocess.CompletedProcess(args, 0, "\n".join(lines), ""))
+    assert cli.main(["errors"]) == 0
+    out = capsys.readouterr().out
+    assert "t3  ERROR  boom" in out and "route: /ask" in out and "ValueError: x" in out
+    assert "old" not in out and "request" not in out
 
 
 def test_unknown_scenario_is_a_clear_error():

@@ -1,0 +1,18 @@
+diff -ruN a/assist/__init__.py b/assist/__init__.py
+--- a/assist/__init__.py
++++ b/assist/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.4.2"
++__version__ = "1.5.0"
+diff -ruN a/assist/config.py b/assist/config.py
+--- a/assist/config.py
++++ b/assist/config.py
+@@ -34,7 +34,7 @@
+ 
+     # Retrieval
+     retrieval_candidates: int = 20
+-    default_top_k: int = 5
++    retrieval_top_k: int = 5
+     rerank_lexical_weight: float = 0.3
+     chunk_max_words: int = 120
+     embed_batch_size: int = 32

@@ -226,7 +226,7 @@ def start(scenario_id: str, timer: bool = True) -> tuple[dict, Scenario]:
     state = {
         "scenario": scenario.id,
         "started_at": now,
-        "deadline": now + scenario.timebox_minutes * 60 if timer else None,
+        "deadline": now + scenario.timebox_minutes * 60 if timer and scenario.timebox_minutes else None,
         "hints_used": 0,
         "solution_viewed": False,
     }

@@ -119,6 +119,7 @@ def _active_view() -> dict | None:
         "title": scenario.title,
         "severity": scenario.severity,
         "alert": scenario.alert,
+        "guide": scenario.guide,
         "started_at": state["started_at"],
         "deadline": state["deadline"],
         "timebox_minutes": scenario.timebox_minutes,

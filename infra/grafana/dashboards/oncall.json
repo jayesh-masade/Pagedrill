@@ -291,7 +291,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cache) (rate(assist_cache_requests_total{result=\"hit\"}[1m])) / sum by (cache) (rate(assist_cache_requests_total[1m]))",
+          "expr": "(sum by (cache) (rate(assist_cache_requests_total{result=\"hit\"}[1m])) or sum by (cache) (rate(assist_cache_requests_total[1m])) * 0) / sum by (cache) (rate(assist_cache_requests_total[1m]))",
           "legendFormat": "{{cache}}"
         }
       ]

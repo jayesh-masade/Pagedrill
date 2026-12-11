@@ -26,6 +26,44 @@ make test-unit  # the quick subset that needs no containers
 
 Put the CLI on your path: `alias lab="$PWD/bin/lab"`.
 
+## New to this? Start with the starter track
+
+`easy-01` to `easy-10` are warm-ups for learning the tools, not the debugging. Each has
+one small fault from one release, no timer and a single pass/fail check, and its page
+comes with **Start here** steps.
+
+**Level 1** (`easy-01` to `easy-05`): the fault shows up loudly in one place, and the steps
+say which tool to open, what to click and what you should see.
+
+| Id | What you practise |
+|---|---|
+| `easy-01` | Reading a traceback in the service log (`lab errors`) |
+| `easy-02` | Grafana latency panel; finding the slow step of a trace in Jaeger |
+| `easy-03` | Reading an error response; finding the failing step of a trace and its tags |
+| `easy-04` | Span tags in Jaeger; the tokens and eval panels; `make eval` |
+| `easy-05` | A panel with several lines; a raw Prometheus query; grepping the log |
+
+**Level 2** (`easy-06` to `easy-10`): one step up. Only part of the traffic may be
+affected, the dashboard may not show the problem, or two signals have to be put together.
+The steps name the tool and the question to answer, not every click.
+
+| Id | What you practise |
+|---|---|
+| `easy-06` | An error that comes from the database; reading the Postgres log; healthy trace vs failed trace |
+| `easy-07` | Retries in a trace; the attempts-per-call panel; timeouts |
+| `easy-08` | One route failing behind a low overall error rate; Prometheus by route; a validation message |
+| `easy-09` | Failures the error panel does not count; Prometheus by status code; reproducing one failing request |
+| `easy-10` | Wrong answers for some users only; finding what they share; comparing a span tag with the request |
+
+```sh
+lab start easy-01     # then follow the "START HERE" steps it prints
+lab hint              # stuck? three hints, the third names the file and the line
+lab ship              # PASS or FAIL
+lab solve             # the fix and a short write-up of which signal showed what
+```
+
+Do them in order, then move on to `inc-01`.
+
 ## Working an incident
 
 There are two ways to drive the lab, and they share the same state, so you can mix them.
@@ -69,6 +107,8 @@ Then debug as you would in production:
 Useful while debugging:
 
 - `docker compose restart app` runs your edited code (there is no auto-reload).
+- `lab errors [n]` prints the latest ERROR lines of the service log in readable form,
+  tracebacks included.
 - `lab load [seconds]` replays the standard background traffic and prints request counts
   and latency per route, including `/health`.
 - `make eval` scores question answering (accuracy, retrieval hits, answers with fewer than
@@ -104,6 +144,8 @@ Tier 3 accepts either kind of guard:
   fix and fails when the incident's faulty change is put back.
 - **A runtime guard**, checked by replaying the mistake in a way a fix cannot hard-code
   around: the service refuses to start, fails loudly, or stays correct.
+
+Starter incidents (`easy-NN`) have a single tier worth 100 points.
 
 A tier only counts if every tier below it passes. Each attempt is appended to
 `reports/<id>.json` with the score per tier, time taken, hints used and diff size; the
@@ -242,7 +284,8 @@ pinned in `requirements.txt` files generated from `requirements.in` with
 
 ## Authoring a scenario
 
-A scenario is a folder `scenarios/inc-NN/`:
+A scenario is a folder `scenarios/inc-NN/` (or `scenarios/easy-NN/` for the starter
+track, which is listed first):
 
 ```
 scenario.yaml          alert title and text, timebox, tiers and weights
@@ -290,3 +333,8 @@ checks/test_tierN.py   hidden pytest files, one per tier
    sees contains telltale words. Then play it once: `lab start inc-07`, look at the
    signals, and make the alert text match what they show.
 7. If you changed `data/`, `evals/` or `scripts/`, run `lab lock` to re-record their hashes.
+
+**Starter scenarios** follow the same steps with three differences in `scenario.yaml`:
+`timebox_minutes: 0` (never timed), a single `tier1` worth 100, and a `guide:` block of
+"start here" steps that `lab start` and the web console show under the alert. In `guide`,
+indent continuation lines by three spaces and commands by five.

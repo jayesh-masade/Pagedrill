@@ -1,0 +1,33 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Questions and ticket extraction return 502
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistUpstreamErrors   service=assist-api   env=production
+  POST /ask and POST /extract have returned HTTP 502 for every request since
+  release 1.5.0. A 502 from this service means the model gateway it calls
+  did not give it a usable answer. GET /health is green.
+
+guide: |
+  This one is about finding the failing step of a request in Jaeger.
+  1. See it fail, and read the response body (services often say what went wrong):
+       curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How long is the free trial?"}'
+  2. Open Jaeger (http://localhost:16686). Service: assist-api, Operation: POST /ask,
+     then "Find Traces". Failed requests have a red error mark. Open one.
+  3. In the trace, find the bar with the red mark that is lowest in the stack: that
+     is the step that actually failed. Click it and open "Tags".
+     Read `llm.model`, and on the `llm.attempt` bar below it, `http.status_code`.
+  4. Ask the model gateway what it offers:
+       curl -s localhost:8001/v1/models
+  5. Find where the service picks its model under workspace/assist/ and fix it.
+     Then run `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 12
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

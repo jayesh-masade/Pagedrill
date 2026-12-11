@@ -1,0 +1,36 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Model API usage jumped with no extra traffic
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistModelSpendHigh   service=assist-api   env=production
+  Chat completions per minute rose by about two thirds since release 1.5.0
+  while traffic stayed the same. No errors, latency is fine and answers are
+  correct. Finance wants to know why the model bill is growing.
+
+guide: |
+  This one is about reading a dashboard panel with more than one line.
+  1. Ask the same question twice and compare the `cached` field of the two replies:
+       curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "How long is the free trial?"}'
+  2. Open the dashboard (http://localhost:3000, "Last 15 minutes"), panel
+     "Cache hit rate". It has one line per cache: `answer` (whole answers) and
+     `embedding` (question vectors). One of them changed at the release.
+  3. Same data, raw, in Prometheus. Open http://localhost:9090, paste this query
+     and press Execute (then the Graph tab):
+       sum by (cache, result) (rate(assist_cache_requests_total[1m]))
+     `hit` means found in the cache, `miss` means not found.
+  4. A cache only gives hits if entries are stored. Look for complaints in the log:
+       docker compose logs app --no-log-prefix | grep cache_error | tail -3
+     Read the `cache` and `op` fields.
+  5. Find how long answers are kept under workspace/assist/ and fix it. Then `lab ship`.
+
+load:
+  before_s: 10
+  after_s: 14
+  eval_after: false
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

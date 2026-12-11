@@ -1,0 +1,34 @@
+# Starter track: one small fault, one tier, no timebox, and a guide to the first signal.
+title: Two customer groups get wrong answers
+severity: SEV3
+timebox_minutes: 0
+alert: |
+  [FIRING] AssistAnswerQualityLow   service=assist-api   env=production
+  Answer accuracy on the golden question set fell from 100% to 75% since
+  release 1.5.0. Complaints come only from the SRE team and from partners:
+  they get "I don't know" or an answer about something else. Questions about
+  the main product docs are fine. No errors, latency normal.
+
+guide: |
+  Level 2: the steps name the tool and the question to answer, not every click.
+  1. `make eval` lists the golden questions that fail. Open data/golden.jsonl and
+     look those up: which `tenant_id` do they have? (A tenant is one customer
+     group's own knowledge base: docs, sre or partner.)
+  2. Ask one failing question yourself, with its tenant, and look at `sources`:
+       curl -s -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question": "PASTE A FAILING QUESTION", "tenant_id": "sre", "use_cache": false}'
+     Do the source documents look like they belong to that tenant?
+  3. Open the trace of your request in Jaeger (the reply contains its `trace_id`;
+     paste it into the search box at the top). Click the `retrieve` step and read
+     its tags. Compare what you asked for with what the service searched.
+  4. Follow the tenant through the code under workspace/assist/, from the request
+     to the search. Fix it, then `lab ship`.
+
+load:
+  before_s: 8
+  after_s: 14
+
+tiers:
+  - id: tier1
+    name: Incident resolved
+    weight: 100
+    check: checks/test_tier1.py

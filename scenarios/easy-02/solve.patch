@@ -1,0 +1,28 @@
+diff -ruN a/assist/retrieval.py b/assist/retrieval.py
+--- a/assist/retrieval.py
++++ b/assist/retrieval.py
+@@ -1,5 +1,4 @@
+ """Retrieval pipeline: embed the query, vector search in pgvector, rerank."""
+-import asyncio
+ import logging
+ from dataclasses import dataclass, replace
+ 
+@@ -13,10 +12,7 @@
+ 
+ log = logging.getLogger("assist.retrieval")
+ 
+-# Spread vector searches out so they do not compete with the nightly reindex.
+-SEARCH_PACING_S = 1.5
+ 
+-
+ @dataclass(frozen=True)
+ class Chunk:
+     doc_id: str
+@@ -47,7 +43,6 @@
+     with tracer.start_as_current_span("retrieve") as span:
+         span.set_attribute("retrieval.tenant_id", tenant_id)
+         span.set_attribute("retrieval.top_k", limit)
+-        await asyncio.sleep(SEARCH_PACING_S)
+         rows = await pool.fetch(
+             """
+             SELECT c.doc_id, d.title, c.content, 1 - (c.embedding <=> $1) AS similarity
